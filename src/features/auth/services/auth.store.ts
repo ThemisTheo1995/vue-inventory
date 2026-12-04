@@ -1,6 +1,13 @@
+
 import { defineStore } from 'pinia'
 import type { AuthUser } from '../services/auth.service'
 import { authService } from '../services/auth.service'
+import {
+  canReadModule as canReadWorkspaceModule,
+  canUpdateModule as canUpdateWorkspaceModule,
+  canDeleteModule as canDeleteWorkspaceModule,
+} from '@/features/settings/permissions'
+import type { WorkspaceModule } from '@/features/settings/types'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -10,6 +17,42 @@ export const useAuthStore = defineStore('auth', {
 
   getters: {
     isAuthenticated: (state) => !!state.user,
+
+    canReadModule: (state) => (module: WorkspaceModule): boolean => {
+      if (!state.user) return false
+
+      return canReadWorkspaceModule(
+        {
+          role: state.user.role,
+          permissions: state.user.permissions,
+        },
+        module,
+      )
+    },
+
+    canUpdateModule: (state) => (module: WorkspaceModule): boolean => {
+      if (!state.user) return false
+
+      return canUpdateWorkspaceModule(
+        {
+          role: state.user.role,
+          permissions: state.user.permissions,
+        },
+        module,
+      )
+    },
+
+    canDeleteModule: (state) => (module: WorkspaceModule): boolean => {
+      if (!state.user) return false
+
+      return canDeleteWorkspaceModule(
+        {
+          role: state.user.role,
+          permissions: state.user.permissions,
+        },
+        module,
+      )
+    },
   },
 
   actions: {

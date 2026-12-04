@@ -1,7 +1,8 @@
+
 <!-- src/views/PurchaseOrderDetailView.vue -->
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto print:space-y-4 print:pb-0">
-    
+
     <!-- Breadcrumb Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -56,7 +57,7 @@
 
     <!-- Main Detail Content -->
     <div v-else class="space-y-6">
-      
+
       <!-- Status Banner & Header Card -->
       <BaseCard class="flex flex-col md:flex-row md:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 print:!border-none print:!shadow-none print:!bg-transparent print:!p-0 print:!ring-0">
         <div class="flex items-start gap-4">
@@ -77,10 +78,10 @@
         </div>
 
         <!-- Order Stage Transitions Action Bar -->
-        <div v-if="!isReadOnly" class="flex flex-wrap items-center gap-2.5 print:hidden">
+        <div v-if="canUpdatePurchaseOrders" class="flex flex-wrap items-center gap-2.5 print:hidden">
           <button
             v-if="po.status === 'DRAFT'"
-            @click="isEditModalOpen = true"
+            @click="openEditModal"
             class="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-all shadow-sm active:scale-95"
           >
             <Edit2 class="w-4 h-4" />
@@ -118,11 +119,11 @@
 
       <!-- Detail Layout Columns -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 print:block">
-        
+
         <!-- Main Line Items List (Col span 2) -->
         <div class="lg:col-span-2 flex flex-col space-y-6">
           <BaseCard class="flex flex-col flex-1 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 overflow-hidden bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl print:!border-none print:!shadow-none print:!bg-transparent print:!ring-0">
-            
+
             <div class="p-5 border-b border-slate-200/60 dark:border-slate-800/60 bg-white/50 dark:bg-slate-900/50 print:!border-b print:!border-slate-300 print:!p-0 print:!pb-2">
               <h3 class="text-lg font-black text-slate-900 dark:text-white">
                 Line Items
@@ -133,7 +134,7 @@
             </div>
 
             <div class="flex-1 overflow-y-auto custom-scrollbar bg-slate-50/30 dark:bg-slate-900/30 print:!bg-transparent">
-              
+
               <!-- Empty State -->
               <div v-if="po.purchase_order_lines.length === 0" class="p-12 text-center">
                 <p class="text-slate-500 dark:text-slate-400 font-medium">No line items added to this purchase order.</p>
@@ -142,8 +143,8 @@
               <template v-else>
                 <!-- MOBILE LIST VIEW (Cards) -->
                 <div class="md:hidden flex flex-col divide-y divide-slate-100 dark:divide-slate-800/60 print:hidden">
-                  <div 
-                    v-for="line in po.purchase_order_lines" 
+                  <div
+                    v-for="line in po.purchase_order_lines"
                     :key="line.id"
                     class="p-4 sm:p-5"
                   >
@@ -192,7 +193,6 @@
                         :key="line.id"
                         class="group hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors print:!bg-transparent"
                       >
-                        <!-- First cell gets relative for hover line (HTML spec compliant) -->
                         <td class="px-6 py-4 relative print:!px-2">
                           <div class="absolute left-0 top-0 bottom-0 w-1 bg-brand-500 opacity-0 group-hover:opacity-100 transition-opacity print:hidden"></div>
                           <div class="min-w-0">
@@ -230,7 +230,7 @@
 
         <!-- Sidebar (Col span 1) -->
         <div class="space-y-6">
-          
+
           <!-- Supplier Details Card -->
           <BaseCard class="border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 print:!border print:!border-slate-300 print:!shadow-none print:!bg-transparent print:!ring-0">
             <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-5 print:!text-black">
@@ -307,7 +307,7 @@
 
     <!-- Edit PO Modal -->
     <PurchaseOrderEditModal
-      v-if="po"
+      v-if="po && canUpdatePurchaseOrders"
       :is-open="isEditModalOpen"
       :workspace-id="workspaceId"
       :po="po"
@@ -320,13 +320,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, h } from "vue"
 import { useRoute } from "vue-router"
-import { 
-  ArrowLeft, FileText, Printer, AlertTriangle, Edit2, 
-  Send, CheckCircle, XCircle, Mail, Calendar 
+import {
+  ArrowLeft, FileText, Printer, AlertTriangle, Edit2,
+  Send, CheckCircle, XCircle, Mail, Calendar
 } from "lucide-vue-next"
 
 import { useConfirm } from "@/composables/useConfirm"
 import { useToast } from "@/composables/useToast"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseCard from "@/components/ui/BaseCard.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
@@ -363,7 +364,15 @@ const route = useRoute()
 const workspaceId = route.params.workspaceId as string
 const poId = route.params.id as string
 
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+const authStore = useAuthStore()
+
+const canReadPurchaseOrders = computed(() =>
+  authStore.canReadModule("purchase_orders")
+)
+
+const canUpdatePurchaseOrders = computed(() =>
+  authStore.canUpdateModule("purchase_orders")
+)
 
 const { confirm } = useConfirm()
 const { showToast } = useToast()
@@ -373,18 +382,24 @@ const isLoading = ref(true)
 const isEditModalOpen = ref(false)
 
 const fetchPODetails = async () => {
+  if (!canReadPurchaseOrders.value) {
+    po.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     po.value = await purchaseOrderService.getOne(workspaceId, poId)
   } catch (err: any) {
-    const errorMessage = 
-        err.response?.data?.detail || 
-        err.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      err.response?.data?.detail ||
+      err.message ||
+      "An unexpected error occurred"
 
-        const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
   } finally {
@@ -394,6 +409,7 @@ const fetchPODetails = async () => {
 
 const formatDate = (isoString?: string) => {
   if (!isoString) return "N/A"
+
   return new Date(isoString).toLocaleDateString(LOCALE, {
     year: "numeric",
     month: "short",
@@ -401,7 +417,14 @@ const formatDate = (isoString?: string) => {
   })
 }
 
+const openEditModal = () => {
+  if (!canUpdatePurchaseOrders.value || !po.value || po.value.status !== "DRAFT") return
+  isEditModalOpen.value = true
+}
+
 const updateStatus = async (nextStatus: PurchaseOrderStatus) => {
+  if (!canUpdatePurchaseOrders.value || !po.value) return
+
   const isTransitionConfirmed = await confirm({
     title: `Transition to ${nextStatus}`,
     message: `Are you sure you want to transition this purchase order status to ${nextStatus}? This action dictates downstream procurement processing.`,
@@ -410,21 +433,21 @@ const updateStatus = async (nextStatus: PurchaseOrderStatus) => {
     variant: nextStatus === "CANCELLED" ? "danger" : "primary"
   })
 
-  if (!isTransitionConfirmed) return
+  if (!isTransitionConfirmed || !canUpdatePurchaseOrders.value) return
 
   try {
     await purchaseOrderService.update(workspaceId, poId, { status: nextStatus })
     showToast(`PO successfully moved to ${nextStatus}`, "success")
     await fetchPODetails()
   } catch (err: any) {
-    const errorMessage = 
-        err.response?.data?.detail || 
-        err.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      err.response?.data?.detail ||
+      err.message ||
+      "An unexpected error occurred"
 
-        const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
     throw err

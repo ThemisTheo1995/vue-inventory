@@ -1,7 +1,8 @@
+
 <!-- src/features/sell_orders/views/SellOrderEditModal.vue -->
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateSellOrders"
     title="Edit Sell Order"
     description="Update the sell order details and manage line items."
     max-width="4xl"
@@ -21,7 +22,6 @@
         </div>
 
         <form @submit.prevent class="grid grid-cols-1 md:grid-cols-4 gap-5 bg-slate-50/50 dark:bg-slate-900/30 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm items-end">
-          
           <!-- Customer Autocomplete -->
           <div class="space-y-2 relative md:col-span-2">
             <label class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-1">
@@ -32,6 +32,7 @@
               :search="searchCustomers"
               :get-item-label="getCustomerLabel"
               placeholder="Type at least 3 letters of a customer"
+              :disabled="!canReadCustomers"
               input-class="rounded-xl py-3"
               :min-chars="3"
               :max-height="240"
@@ -48,7 +49,7 @@
             </BaseAutocomplete>
           </div>
 
-          <!-- SO Number (25%) -->
+          <!-- SO Number -->
           <div class="space-y-2 relative md:col-span-1 flex flex-col justify-end">
             <label class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-1">
               SO Number <span class="text-red-500">*</span>
@@ -62,11 +63,11 @@
             />
           </div>
 
-          <!-- Header Save (25%) -->
+          <!-- Header Save -->
           <div class="md:col-span-1 flex flex-col justify-end w-full">
             <AsyncButton
               :action="updateHeader"
-              :disabled="!headerForm.customer_id"
+              :disabled="!canUpdateSellOrders || !headerForm.customer_id || !canReadCustomers"
               class="w-full flex items-center justify-center bg-brand-600 hover:bg-brand-700 disabled:bg-brand-400 text-white px-4 py-3 rounded-xl font-bold text-sm transition-all shadow-md active:scale-95 disabled:cursor-not-allowed border-0 cursor-pointer"
               title="Save SO Details"
             >
@@ -111,8 +112,8 @@
           </div>
 
           <!-- Hybrid Grid Rows -->
-          <div 
-            v-for="(line, index) in lines" 
+          <div
+            v-for="(line, index) in lines"
             :key="index"
             :class="[
               'relative z-10 p-4 md:p-2 bg-white dark:bg-slate-900 rounded-xl border transition-all group',
@@ -120,24 +121,23 @@
             ]"
           >
             <div class="flex flex-col md:grid md:grid-cols-12 gap-4 md:gap-4 md:items-center">
-              
               <!-- Product Search -->
               <div class="md:col-span-4 relative w-full">
-                
                 <!-- Mobile Label & Action Buttons Header -->
                 <div class="md:hidden flex justify-between items-center mb-2">
                   <span class="block text-[10px] font-black uppercase tracking-widest text-slate-400">Product</span>
                   <div class="flex items-center gap-2">
                     <AsyncButton
-                      v-if="line.isDirty"
+                      v-if="line.isDirty && canUpdateSellOrders"
                       :action="() => saveLineItem(index)"
-                      :disabled="!line.item_id"
+                      :disabled="!line.item_id || !canReadItems"
                       class="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 p-2 rounded-lg border border-emerald-100 dark:border-emerald-800/50 shadow-sm active:scale-95 transition-all flex items-center justify-center disabled:opacity-50 cursor-pointer"
                       title="Save Line"
                     >
                       <Save class="w-4 h-4" />
                     </AsyncButton>
                     <AsyncButton
+                      v-if="line.id ? canDeleteSellOrders : canUpdateSellOrders"
                       :action="() => removeLineItem(index)"
                       class="text-slate-400 hover:text-red-500 bg-slate-50 dark:bg-slate-800 p-2 rounded-lg border border-slate-200/60 dark:border-slate-700 shadow-sm active:scale-95 transition-all flex items-center justify-center disabled:opacity-50 cursor-pointer"
                       title="Remove row"
@@ -152,8 +152,8 @@
                   :search="searchItems"
                   :get-item-label="getItemLabel"
                   placeholder="Search product..."
-                  :disabled="!!line.id"
-                  :clearable="!line.id"
+                  :disabled="!!line.id || !canReadItems || !canUpdateSellOrders"
+                  :clearable="!line.id && canReadItems && canUpdateSellOrders"
                   :input-class="line.id
                     ? 'cursor-not-allowed bg-slate-100 dark:bg-slate-800 opacity-70'
                     : 'bg-slate-50 dark:bg-slate-950'"
@@ -180,7 +180,6 @@
 
               <!-- Numbers Grid (Mobile & Desktop) -->
               <div class="grid grid-cols-3 gap-3 w-full md:col-span-5 md:grid-cols-5 md:gap-4 md:items-center">
-                
                 <!-- Quantity -->
                 <div class="col-span-1">
                   <span class="md:hidden block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 text-center">Qty</span>
@@ -190,6 +189,7 @@
                     type="number"
                     min="1"
                     required
+                    :disabled="!canUpdateSellOrders"
                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 px-2 py-2.5 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 transition-colors"
                   />
                 </div>
@@ -203,6 +203,7 @@
                       v-model="line.display_unit_cost"
                       @input="(e) => handlePriceInput(e, index)"
                       type="text"
+                      :disabled="!canUpdateSellOrders"
                       class="js-price-input w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 pl-6 pr-3 py-2.5 text-sm font-mono font-bold text-right focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 transition-colors"
                     />
                   </div>
@@ -220,16 +221,17 @@
               <!-- Desktop Actions (Save & Delete) -->
               <div class="hidden md:flex md:col-span-1 justify-center gap-1.5 items-center">
                 <AsyncButton
-                  v-if="line.isDirty"
+                  v-if="line.isDirty && canUpdateSellOrders"
                   :action="() => saveLineItem(index)"
-                  :disabled="!line.item_id"
+                  :disabled="!line.item_id || !canReadItems"
                   class="text-emerald-600 dark:text-emerald-400 p-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all disabled:opacity-50 active:scale-95 border-0 cursor-pointer"
                   title="Save Line"
                 >
                   <Save class="w-4 h-4" />
                 </AsyncButton>
-                
+
                 <AsyncButton
+                  v-if="line.id ? canDeleteSellOrders : canUpdateSellOrders"
                   :action="() => removeLineItem(index)"
                   class="text-slate-300 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 active:scale-95 disabled:opacity-50 border-0 cursor-pointer"
                   title="Remove row"
@@ -237,14 +239,13 @@
                   <Trash2 class="w-4 h-4" />
                 </AsyncButton>
               </div>
-
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Replaced Footer -->
+    <!-- Footer -->
     <template #footer>
       <div class="w-full bg-slate-900 dark:bg-slate-100 p-4 sm:px-6 sm:py-5 rounded-xl shadow-lg flex justify-between items-center">
         <span class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
@@ -266,6 +267,7 @@ import AsyncButton from "@/components/layout/AsyncButton.vue"
 import BaseAutocomplete from "@/components/ui/BaseAutocomplete.vue"
 import { useToast } from "@/composables/useToast"
 import { useConfirm } from "@/composables/useConfirm"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { sellOrderService } from "../services/sell_order.service"
 import { itemService } from "../../items/services/item.service"
 import { customerService } from "../../customers/services/customer.service"
@@ -276,6 +278,25 @@ import type { Customer } from "../../customers/types/customer.types"
 
 const props = defineProps<{ isOpen: boolean; workspaceId: string; so: SellOrder | null }>()
 const emit = defineEmits<{ (e: "close"): void; (e: "updated"): void }>()
+
+const authStore = useAuthStore()
+
+const canUpdateSellOrders = computed(() =>
+  authStore.canUpdateModule("sell_orders")
+)
+
+const canDeleteSellOrders = computed(() =>
+  authStore.canDeleteModule("sell_orders")
+)
+
+const canReadItems = computed(() =>
+  authStore.canReadModule("items")
+)
+
+const canReadCustomers = computed(() =>
+  authStore.canReadModule("customers")
+)
+
 const { showToast } = useToast()
 const { confirm } = useConfirm()
 const CURRENCY_SYMBOL = "£"
@@ -297,10 +318,20 @@ const customerSearchInput = ref("")
 const selectedCustomerLabel = ref("")
 const headerForm = ref({ customer_id: "", so_number: "" })
 
-const getCustomerLabel = (customer: Customer) => `${customer.first_name} ${customer.last_name || ""}`.trim()
+const getCustomerLabel = (customer: Customer) =>
+  `${customer.first_name} ${customer.last_name || ""}`.trim()
+
 const getItemLabel = (item: Item) => item.title
-const searchCustomers = async (query: string): Promise<Customer[]> => (await customerService.getAll(props.workspaceId, query.trim())).items
-const searchItems = async (query: string): Promise<Item[]> => (await itemService.getAll(props.workspaceId, query.trim(), 1, 15)).items
+
+const searchCustomers = async (query: string): Promise<Customer[]> => {
+  if (!canUpdateSellOrders.value || !canReadCustomers.value) return []
+  return (await customerService.getAll(props.workspaceId, query.trim())).items
+}
+
+const searchItems = async (query: string): Promise<Item[]> => {
+  if (!canUpdateSellOrders.value || !canReadItems.value) return []
+  return (await itemService.getAll(props.workspaceId, query.trim(), 1, 15)).items
+}
 
 const handleAutocompleteError = (error: unknown) => {
   const err = error as any
@@ -309,34 +340,52 @@ const handleAutocompleteError = (error: unknown) => {
 }
 
 const selectCustomer = (customer: Customer) => {
+  if (!canUpdateSellOrders.value || !canReadCustomers.value) return
+
   headerForm.value.customer_id = customer.id
   selectedCustomerLabel.value = getCustomerLabel(customer)
 }
+
 const clearCustomerSelection = () => {
+  if (!canUpdateSellOrders.value || !canReadCustomers.value) return
+
   headerForm.value.customer_id = ""
   selectedCustomerLabel.value = ""
 }
+
 watch(customerSearchInput, query => {
+  if (!canUpdateSellOrders.value) return
   if (query.trim() !== selectedCustomerLabel.value) headerForm.value.customer_id = ""
 })
 
 const onItemSearchChange = (index: number) => {
+  if (!canUpdateSellOrders.value || !canReadItems.value) return
+
   const line = lines.value[index]
   if (!line || line.id) return
+
   line.item_id = null
   line.sku = ""
   markLineDirty(index)
 }
+
 const clearItemSearch = (index: number) => {
+  if (!canUpdateSellOrders.value || !canReadItems.value) return
+
   const line = lines.value[index]
   if (!line || line.id) return
+
   line.item_id = null
   line.sku = ""
   markLineDirty(index)
 }
+
 const selectItem = (index: number, item: Item) => {
+  if (!canUpdateSellOrders.value || !canReadItems.value) return
+
   const line = lines.value[index]
   if (!line || line.id) return
+
   markLineDirty(index)
   line.item_id = item.id
   line.sku = item.sku
@@ -345,21 +394,30 @@ const selectItem = (index: number, item: Item) => {
 }
 
 watch(() => props.so, newSo => {
-  if (props.isOpen && newSo) initFormState(newSo)
+  if (props.isOpen && canUpdateSellOrders.value && newSo) initFormState(newSo)
 }, { deep: true })
+
 watch(() => props.isOpen, open => {
-  if (open && props.so) initFormState(props.so)
+  if (open && canUpdateSellOrders.value && props.so) initFormState(props.so)
 })
 
 const initFormState = (soData: SellOrder) => {
-  headerForm.value = { customer_id: soData.customer_id || "", so_number: soData.so_number || "" }
+  if (!canUpdateSellOrders.value) return
+
+  headerForm.value = {
+    customer_id: soData.customer_id || "",
+    so_number: soData.so_number || ""
+  }
+
   const customerLabel = soData.customer ? getCustomerLabel(soData.customer) : ""
   customerSearchInput.value = customerLabel
   selectedCustomerLabel.value = customerLabel
 
   const mergedLines: LineItemForm[] = []
+
   soData.sell_order_lines.forEach(backendLine => {
     const existingLocalLine = lines.value.find(line => line.id === backendLine.id)
+
     if (existingLocalLine?.isDirty) {
       mergedLines.push(existingLocalLine)
     } else {
@@ -375,21 +433,30 @@ const initFormState = (soData: SellOrder) => {
       })
     }
   })
+
   mergedLines.push(...lines.value.filter(line => line.id === null))
   lines.value = mergedLines
 }
 
 const updateHeader = async () => {
-  if (!props.so) return
+  if (!canUpdateSellOrders.value || !props.so) return
+
+  if (!canReadCustomers.value) {
+    showToast("You do not have permission to access customers", "error")
+    throw new Error("Customer read permission required")
+  }
+
   if (!headerForm.value.customer_id) {
     showToast("Customer selection is required", "error")
     throw new Error("Customer selection is required")
   }
+
   try {
     await sellOrderService.update(props.workspaceId, props.so.id, {
       customer_id: headerForm.value.customer_id,
       so_number: headerForm.value.so_number.trim().toUpperCase()
     })
+
     showToast("SO header details updated successfully", "success")
     emit("updated")
   } catch (error: any) {
@@ -399,23 +466,67 @@ const updateHeader = async () => {
   }
 }
 
-const addLineItem = () => lines.value.push({ id: null, item_id: null, sku: "", searchInput: "", quantity: 1, display_unit_cost: "0.00", isDirty: true, isSaving: false })
-const markLineDirty = (index: number) => { if (lines.value[index]) lines.value[index].isDirty = true }
+const addLineItem = () => {
+  if (!canUpdateSellOrders.value) return
+
+  lines.value.push({
+    id: null,
+    item_id: null,
+    sku: "",
+    searchInput: "",
+    quantity: 1,
+    display_unit_cost: "0.00",
+    isDirty: true,
+    isSaving: false
+  })
+}
+
+const markLineDirty = (index: number) => {
+  if (!canUpdateSellOrders.value) return
+  if (lines.value[index]) lines.value[index].isDirty = true
+}
+
 const handlePriceInput = (event: Event, index: number) => {
+  if (!canUpdateSellOrders.value) return
+
   const line = lines.value[index]
   if (!line) return
+
   markLineDirty(index)
   line.display_unit_cost = priceFormatter.formatElement(event.target as HTMLInputElement, "js-price-input")
 }
-const getLineSubtotal = (line: LineItemForm) => (priceFormatter.toCents(line.display_unit_cost) || 0) * (line.quantity || 0)
-const calculatedTotalCents = computed(() => lines.value.reduce((total, line) => total + getLineSubtotal(line), 0))
-const formatPrice = (cents: number) => new Intl.NumberFormat(LOCALE, { style: "currency", currency: "GBP" }).format(cents / 100)
+
+const getLineSubtotal = (line: LineItemForm) =>
+  (priceFormatter.toCents(line.display_unit_cost) || 0) * (line.quantity || 0)
+
+const calculatedTotalCents = computed(() =>
+  lines.value.reduce((total, line) => total + getLineSubtotal(line), 0)
+)
+
+const formatPrice = (cents: number) =>
+  new Intl.NumberFormat(LOCALE, {
+    style: "currency",
+    currency: "GBP"
+  }).format(cents / 100)
 
 const saveLineItem = async (index: number) => {
+  if (!canUpdateSellOrders.value) return
+
   const line = lines.value[index]
   if (!props.so || !line || !line.item_id) return
+
+  if (!canReadItems.value) {
+    showToast("You do not have permission to access items", "error")
+    throw new Error("Item read permission required")
+  }
+
   try {
-    const payload = { item_id: line.item_id, quantity: line.quantity, unit_cost: priceFormatter.toCents(line.display_unit_cost) || 0 }
+    const payload = {
+      item_id: line.item_id,
+      quantity: line.quantity,
+      unit_cost: priceFormatter.toCents(line.display_unit_cost) || 0
+    }
+
     if (line.id) {
       await sellOrderService.updateLine(props.workspaceId, props.so.id, line.id, payload)
       showToast("Line updated successfully", "success")
@@ -424,6 +535,7 @@ const saveLineItem = async (index: number) => {
       line.id = newLine.id
       showToast("Line added successfully", "success")
     }
+
     line.isDirty = false
     emit("updated")
   } catch (error: any) {
@@ -434,11 +546,23 @@ const saveLineItem = async (index: number) => {
 }
 
 const removeLineItem = async (index: number) => {
+  if (!canUpdateSellOrders.value) return
+
   const line = lines.value[index]
   if (!props.so || !line) return
+
   if (line.id) {
-    const isConfirmed = await confirm({ title: "Remove Line Item", message: "Are you sure you want to permanently remove this line item from the sell order?", confirmText: "Remove", variant: "danger" })
-    if (!isConfirmed) return
+    if (!canDeleteSellOrders.value) return
+
+    const isConfirmed = await confirm({
+      title: "Remove Line Item",
+      message: "Are you sure you want to permanently remove this line item from the sell order?",
+      confirmText: "Remove",
+      variant: "danger"
+    })
+
+    if (!isConfirmed || !canDeleteSellOrders.value) return
+
     try {
       await sellOrderService.removeLine(props.workspaceId, props.so.id, line.id)
       showToast("Line removed successfully", "success")
@@ -449,7 +573,9 @@ const removeLineItem = async (index: number) => {
       throw error
     }
   }
+
   lines.value.splice(index, 1)
 }
+
 const handleClose = () => emit("close")
 </script>

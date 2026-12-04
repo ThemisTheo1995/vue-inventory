@@ -1,7 +1,7 @@
-<!-- src/features/inventory/components/InventoryTransferModal.vue -->
+
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateInventory"
     title="Transfer Stock Between Bins"
     description="Move stock from this bin to another existing bin. The source bin remains active, even when emptied."
     max-width="lg"
@@ -90,11 +90,12 @@
             @focus="showBinDropdown = true"
             @blur="handleBinBlur"
             placeholder="Search destination bin by code or zone..."
-            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-3 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors"
+            :disabled="!canReadBins"
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-3 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors disabled:opacity-50"
           />
 
           <div
-            v-show="showBinDropdown"
+            v-show="showBinDropdown && canReadBins"
             class="dropdown-container absolute z-20 w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-60 transform-gpu overscroll-contain"
           >
             <div v-if="isSearchingBins" class="p-4 text-center text-sm font-medium text-slate-500">
@@ -120,6 +121,10 @@
             </ul>
           </div>
         </div>
+
+        <p v-if="!canReadBins" class="text-xs text-amber-600 dark:text-amber-400 ml-1">
+          You need Bins read access to select a destination bin.
+        </p>
       </div>
 
       <!-- Quantity -->
@@ -131,7 +136,7 @@
           <button
             type="button"
             @click="quantity = maxAvailableStock"
-            :disabled="maxAvailableStock < 1"
+            :disabled="maxAvailableStock < 1 || !canUpdateInventory"
             class="text-[11px] font-bold text-brand-600 dark:text-brand-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             Transfer All: {{ maxAvailableStock }}
@@ -142,7 +147,7 @@
           type="number"
           min="1"
           :max="maxAvailableStock"
-          :disabled="maxAvailableStock < 1"
+          :disabled="maxAvailableStock < 1 || !canUpdateInventory"
           required
           class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-50 px-4 py-3 text-sm font-bold font-mono text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors"
           placeholder="0"
@@ -161,7 +166,8 @@
           v-model="notes"
           rows="2"
           maxlength="255"
-          class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 resize-none transition-colors"
+          :disabled="!canUpdateInventory"
+          class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 resize-none transition-colors disabled:opacity-50"
           placeholder="Reason for transfer..."
         ></textarea>
       </div>
@@ -196,6 +202,7 @@ import { useToast } from '@/composables/useToast'
 import { inventoryService } from '../services/inventory.service'
 import { binService } from '@/features/bins/services/bin.service'
 import type { Bin } from '@/features/bins/types/bin.types'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 
 const props = defineProps<{
   isOpen: boolean
@@ -212,6 +219,16 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'transferred'): void
 }>()
+
+const authStore = useAuthStore()
+
+const canUpdateInventory = computed(() =>
+  authStore.canUpdateModule('inventory')
+)
+
+const canReadBins = computed(() =>
+  authStore.canReadModule('bins')
+)
 
 const { showToast } = useToast()
 
@@ -231,6 +248,8 @@ const quantity = ref<number>(1)
 const notes = ref<string>('')
 
 const canSubmit = computed(() =>
+  canUpdateInventory.value &&
+  canReadBins.value &&
   Boolean(
     props.sourceBinId &&
     props.itemId &&
@@ -243,7 +262,26 @@ const canSubmit = computed(() =>
   )
 )
 
+const clearBinSearch = (): void => {
+  if (binDebounceTimeout) {
+    clearTimeout(binDebounceTimeout)
+    binDebounceTimeout = null
+  }
+
+  // Invalidate any in-flight request.
+  searchRequestVersion++
+
+  binSearchResults.value = []
+  isSearchingBins.value = false
+  showBinDropdown.value = false
+}
+
 const fetchBins = async (query = ''): Promise<void> => {
+  if (!canUpdateInventory.value || !canReadBins.value) {
+    clearBinSearch()
+    return
+  }
+
   const requestVersion = ++searchRequestVersion
   isSearchingBins.value = true
 
@@ -255,8 +293,13 @@ const fetchBins = async (query = ''): Promise<void> => {
       15
     )
 
-    // Ignore stale responses when the user types a newer query.
-    if (requestVersion !== searchRequestVersion) return
+    // Ignore stale responses when the user types a newer query
+    // or loses permission while the request is in progress.
+    if (
+      requestVersion !== searchRequestVersion ||
+      !canUpdateInventory.value ||
+      !canReadBins.value
+    ) return
 
     binSearchResults.value = response.items || []
   } catch (error) {
@@ -273,7 +316,12 @@ const fetchBins = async (query = ''): Promise<void> => {
 }
 
 watch(binSearchQuery, (newValue) => {
-  if (binDebounceTimeout) clearTimeout(binDebounceTimeout)
+  if (binDebounceTimeout) {
+    clearTimeout(binDebounceTimeout)
+    binDebounceTimeout = null
+  }
+
+  if (!canUpdateInventory.value || !canReadBins.value) return
 
   binDebounceTimeout = setTimeout(() => {
     void fetchBins(newValue.trim())
@@ -281,7 +329,7 @@ watch(binSearchQuery, (newValue) => {
 })
 
 watch(() => props.isOpen, async (isOpen) => {
-  if (!isOpen) return
+  if (!isOpen || !canUpdateInventory.value) return
 
   if (binDebounceTimeout) {
     clearTimeout(binDebounceTimeout)
@@ -295,10 +343,25 @@ watch(() => props.isOpen, async (isOpen) => {
   notes.value = ''
   showBinDropdown.value = false
 
-  await fetchBins()
+  if (canReadBins.value) {
+    await fetchBins()
+  }
+})
+
+watch([canUpdateInventory, canReadBins], ([canUpdate, canRead]) => {
+  if (canUpdate && canRead) {
+    if (props.isOpen) {
+      void fetchBins()
+    }
+    return
+  }
+
+  clearBinSearch()
+  selectedDestinationBin.value = null
 })
 
 const selectDestinationBin = (bin: Bin): void => {
+  if (!canUpdateInventory.value || !canReadBins.value) return
   if (bin.id === props.sourceBinId) return
 
   selectedDestinationBin.value = bin
@@ -307,6 +370,8 @@ const selectDestinationBin = (bin: Bin): void => {
 }
 
 const clearDestinationSelection = (): void => {
+  if (!canUpdateInventory.value || !canReadBins.value) return
+
   selectedDestinationBin.value = null
   binSearchQuery.value = ''
   showBinDropdown.value = true
@@ -326,6 +391,13 @@ const handleClose = (): void => {
 }
 
 const submitTransfer = async (): Promise<void> => {
+  if (!canUpdateInventory.value) return
+
+  if (!canReadBins.value) {
+    showToast('You do not have permission to access bins.', 'error')
+    return
+  }
+
   if (!props.sourceBinId) {
     showToast('This inventory record has no source bin. Stock cannot be transferred.', 'error')
     return

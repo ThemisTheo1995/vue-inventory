@@ -1,7 +1,8 @@
+
 <!-- src/views/items/ItemDetailView.vue -->
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto px-4 sm:px-6">
-    
+
     <!-- Breadcrumb Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -56,11 +57,11 @@
           </div>
 
           <div
-            v-if="!isReadOnly"
+            v-if="canUpdateItems"
             class="flex items-center gap-3 w-full sm:w-auto shrink-0"
           >
             <button
-              @click="isEditModalOpen = true"
+              @click="openEditModal"
               class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-sm overflow-hidden shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <Edit2 class="w-4 h-4 shrink-0" />
@@ -70,17 +71,23 @@
         </BaseCard>
 
         <!-- Dynamic Content Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
+        <div :class="[
+          'grid grid-cols-1 gap-6',
+          canReadInventory ? 'lg:grid-cols-3' : ''
+        ]">
+
           <!-- Column 1: Details Sidebar -->
-          <div class="lg:col-span-1 flex flex-col space-y-6">
-            
+          <div :class="[
+            'flex flex-col space-y-6',
+            canReadInventory ? 'lg:col-span-1' : ''
+          ]">
+
             <!-- Specifications Card -->
             <BaseCard class="border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-4 sm:p-6">
               <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-5 sm:mb-6">
                 Specifications
               </h3>
-              
+
               <div class="space-y-4 sm:space-y-5">
                 <div>
                   <p class="text-[11px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1.5">Base Price</p>
@@ -100,7 +107,7 @@
                     <span class="font-mono text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[220px] sm:max-w-[200px]" :title="item.id">
                       {{ item.id }}
                     </span>
-                    <button 
+                    <button
                       @click="copyIdToClipboard(item.id)"
                       class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-all opacity-100 sm:opacity-0 sm:group-hover/id:opacity-100 shrink-0 cursor-pointer"
                       title="Copy Item ID"
@@ -129,76 +136,79 @@
           </div>
 
           <!-- Column 2: Stocks / Movement Records Pane -->
-        <div class="lg:col-span-2 flex flex-col max-h-none sm:max-h-[600px]">
-          <LoadMoreListCard
-            title="INVENTORY HISTORY"
-            :items="movements"
-            :is-loading="isMovementsLoading"
-            :has-more="hasMoreMovements"
-            :total="movementsTotal"
-            :page="movementsPage"
-            empty-title="No Inventory Records"
-            empty-description="When stock mutations, transactions, or warehouse receipts occur for this item, they will be securely registered here."
-            @load-more="loadMoreMovements"
+          <div
+            v-if="canReadInventory"
+            class="lg:col-span-2 flex flex-col max-h-none sm:max-h-[600px]"
           >
-            <!-- Scoped Item Row Slot -->
-            <template #item="{ item: movement }">
-              <div 
-                class="flex items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl bg-white dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/60 shadow-sm hover:shadow-md transition-shadow"
-              >
-                <!-- Movement Icon -->
-                <div 
-                  :class="[
-                    'flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0 shadow-inner mt-0.5',
-                    movement.quantity_change > 0 
-                      ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' 
-                      : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400'
-                  ]"
+            <LoadMoreListCard
+              title="INVENTORY HISTORY"
+              :items="movements"
+              :is-loading="isMovementsLoading"
+              :has-more="hasMoreMovements"
+              :total="movementsTotal"
+              :page="movementsPage"
+              empty-title="No Inventory Records"
+              empty-description="When stock mutations, transactions, or warehouse receipts occur for this item, they will be securely registered here."
+              @load-more="loadMoreMovements"
+            >
+              <!-- Scoped Item Row Slot -->
+              <template #item="{ item: movement }">
+                <div
+                  class="flex items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl bg-white dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/60 shadow-sm hover:shadow-md transition-shadow"
                 >
-                  <TrendingUp v-if="movement.quantity_change > 0" class="w-4 h-4 sm:w-5 sm:h-5" />
-                  <TrendingDown v-else class="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-
-                <!-- Details -->
-                <div class="flex-1 min-w-0 space-y-1">
-                  <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                    {{ formatReferenceType(movement.reference_type) }}
-                  </p>
-                  
-                  <div class="flex items-center gap-1.5 sm:gap-2">
-                    <Clock class="w-3 h-3 text-slate-400 shrink-0" />
-                    <span class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                      {{ formatDateTime(movement.created_at) }}
-                    </span>
-                  </div>
-
-                  <!-- Notes Field -->
-                  <p
-                    v-if="movement.notes"
-                    class="movement-notes text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2.5 py-1.5 border border-slate-200/50 dark:border-slate-700/50 break-words mt-1.5"
-                  >
-                    <span class="font-semibold text-slate-500 dark:text-slate-400">Note:</span>
-                    {{ movement.notes }}
-                  </p>
-                </div>
-
-                <!-- Quantity Badge -->
-                <div class="shrink-0 text-right">
-                  <span 
+                  <!-- Movement Icon -->
+                  <div
                     :class="[
-                      'inline-flex items-center justify-center px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-mono font-black border shadow-sm',
-                      movement.quantity_change > 0 
-                        ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50' 
-                        : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/50'
+                      'flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0 shadow-inner mt-0.5',
+                      movement.quantity_change > 0
+                        ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400'
                     ]"
                   >
-                    {{ movement.quantity_change > 0 ? '+' : '' }}{{ movement.quantity_change }}
-                  </span>
+                    <TrendingUp v-if="movement.quantity_change > 0" class="w-4 h-4 sm:w-5 sm:h-5" />
+                    <TrendingDown v-else class="w-4 h-4 sm:w-5 sm:h-5" />
+                  </div>
+
+                  <!-- Details -->
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                      {{ formatReferenceType(movement.reference_type) }}
+                    </p>
+
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                      <Clock class="w-3 h-3 text-slate-400 shrink-0" />
+                      <span class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {{ formatDateTime(movement.created_at) }}
+                      </span>
+                    </div>
+
+                    <!-- Notes Field -->
+                    <p
+                      v-if="movement.notes"
+                      class="movement-notes text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2.5 py-1.5 border border-slate-200/50 dark:border-slate-700/50 break-words mt-1.5"
+                    >
+                      <span class="font-semibold text-slate-500 dark:text-slate-400">Note:</span>
+                      {{ movement.notes }}
+                    </p>
+                  </div>
+
+                  <!-- Quantity Badge -->
+                  <div class="shrink-0 text-right">
+                    <span
+                      :class="[
+                        'inline-flex items-center justify-center px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-mono font-black border shadow-sm',
+                        movement.quantity_change > 0
+                          ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50'
+                          : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/50'
+                      ]"
+                    >
+                      {{ movement.quantity_change > 0 ? '+' : '' }}{{ movement.quantity_change }}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </template>
-          </LoadMoreListCard>
-        </div>
+              </template>
+            </LoadMoreListCard>
+          </div>
 
         </div>
       </template>
@@ -206,7 +216,7 @@
 
     <!-- Edit Modal Integration -->
     <ItemEditModal
-      v-if="item && !isReadOnly"
+      v-if="item && canUpdateItems"
       :is-open="isEditModalOpen"
       :workspace-id="workspaceId"
       :item="item"
@@ -220,12 +230,12 @@
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { 
+import {
   ArrowLeft,
-  Calendar, 
+  Calendar,
   Check,
   Clock,
-  Copy, 
+  Copy,
   Edit2,
   Tag,
   TrendingDown,
@@ -243,12 +253,26 @@ import LoadMoreListCard from '@/components/ui/BaseLoadMoreCard.vue'
 import ItemEditModal from './ItemEditModal.vue'
 import ItemBarcodeCard from '../components/ItemBarcodeCard.vue'
 import { formatDate } from '@/utils/dateFormatter'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+
 const workspaceId = route.params.workspaceId as string
 const itemId = route.params.id as string
-const isReadOnly = computed(() => localStorage.getItem('role') === 'read_only')
+
+const canReadItems = computed(() =>
+  authStore.canReadModule('items')
+)
+
+const canUpdateItems = computed(() =>
+  authStore.canUpdateModule('items')
+)
+
+const canReadInventory = computed(() =>
+  authStore.canReadModule('inventory')
+)
 
 const CURRENCY_CODE = 'GBP'
 const LOCALE = 'en-GB'
@@ -269,6 +293,12 @@ const hasMoreMovements = computed(() => movements.value.length < movementsTotal.
 
 // --- Data Fetching ---
 const fetchItem = async () => {
+  if (!canReadItems.value) {
+    item.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     item.value = await itemService.getOne(workspaceId, itemId)
@@ -281,24 +311,32 @@ const fetchItem = async () => {
 }
 
 const fetchMovements = async (isLoadMore = false) => {
+  if (!canReadInventory.value) {
+    movements.value = []
+    movementsTotal.value = 0
+    isMovementsLoading.value = false
+    return
+  }
+
   try {
     if (!isLoadMore) {
       isMovementsLoading.value = true
     }
+
     const data = await inventoryService.getStockMovements(
-      workspaceId, 
+      workspaceId,
       itemId,
       undefined,          // We fetching all bins for this item
-      movementsPage.value, 
+      movementsPage.value,
       movementsLimit.value
     )
-    
+
     if (isLoadMore) {
       movements.value.push(...(data.items || []))
     } else {
       movements.value = data.items || []
     }
-    
+
     movementsTotal.value = data.total || 0
   } catch (error) {
     console.error('Error fetching stock movements:', error)
@@ -310,12 +348,18 @@ const fetchMovements = async (isLoadMore = false) => {
 
 // --- Pagination Controls ---
 const loadMoreMovements = async () => {
-  if (!hasMoreMovements.value) return
+  if (!canReadInventory.value || !hasMoreMovements.value || isMovementsLoading.value) return
+
   movementsPage.value++
   await fetchMovements(true)
 }
 
-// --- Formatters & Helpers ---
+// --- Formatting & Helpers ---
+const openEditModal = () => {
+  if (!canUpdateItems.value) return
+  isEditModalOpen.value = true
+}
+
 const copyIdToClipboard = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text)
@@ -352,13 +396,18 @@ const formatReferenceType = (type: string) => {
 }
 
 const onItemUpdated = (updatedData: Item) => {
-  if (isReadOnly.value) return
+  if (!canUpdateItems.value) return
   item.value = updatedData
 }
 
 onMounted(() => {
   fetchItem()
-  fetchMovements(false)
+
+  if (canReadInventory.value) {
+    fetchMovements(false)
+  } else {
+    isMovementsLoading.value = false
+  }
 })
 </script>
 
@@ -367,6 +416,7 @@ onMounted(() => {
 .list-leave-active {
   transition: all 0.4s ease;
 }
+
 .list-enter-from,
 .list-leave-to {
   opacity: 0;

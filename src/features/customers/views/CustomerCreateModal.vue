@@ -1,7 +1,8 @@
+
 <!-- src/views/customers/CustomerCreateModal.vue -->
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateCustomers"
     title="Add New Customer"
     description="Add a new client to your workspace"
     @close="$emit('close')"
@@ -57,7 +58,7 @@
                    focus:ring-2
                    focus:ring-brand-500/20
                    focus:border-brand-500"
-              placeholder="Doe"
+            placeholder="Doe"
           />
         </div>
       </div>
@@ -117,11 +118,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Users } from "lucide-vue-next"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
 
 import BaseModal from "@/components/ui/BaseModal.vue"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { customerService } from "../services/customer.service"
 import type { CustomerCreate } from "../types/customer.types"
 import { useToast } from "@/composables/useToast"
@@ -137,6 +139,12 @@ const emit = defineEmits<{
   (e: "created", customer: any): void
 }>()
 
+const authStore = useAuthStore()
+
+const canUpdateCustomers = computed(() =>
+  authStore.canUpdateModule("customers")
+)
+
 const { showToast } = useToast()
 
 const form = ref<CustomerCreate>({
@@ -148,7 +156,7 @@ const form = ref<CustomerCreate>({
 watch(
   () => props.isOpen,
   (open) => {
-    if (open) {
+    if (open && props.workspaceId && canUpdateCustomers.value) {
       form.value = {
         first_name: "",
         last_name: "",
@@ -159,6 +167,8 @@ watch(
 )
 
 const submitCustomer = async () => {
+  if (!canUpdateCustomers.value) return
+
   const formEl = document.getElementById("create-customer-form") as HTMLFormElement
   if (formEl && !formEl.checkValidity()) {
     formEl.reportValidity()
@@ -169,30 +179,33 @@ const submitCustomer = async () => {
     first_name: form.value.first_name,
     last_name: form.value.last_name,
     email: form.value.email
-  });
+  })
 
   if (!validation.isValid) {
-    validation.errors.forEach(err => showToast(err, "error"));
-    return;
+    validation.errors.forEach(err => showToast(err, "error"))
+    return
   }
 
   try {
-    const newCustomer = await customerService.create(props.workspaceId, validation.sanitizedData);
-    
-    showToast("Customer added successfully", "success");
-    emit("created", newCustomer);
-    emit("close");
-  } catch (error: any) {
-    const errorMessage = 
-        error.response?.data?.detail || 
-        error.message || 
-        "An unexpected error occurred";
+    const newCustomer = await customerService.create(
+      props.workspaceId,
+      validation.sanitizedData
+    )
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage;
+    showToast("Customer added successfully", "success")
+    emit("created", newCustomer)
+    emit("close")
+  } catch (error: any) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "An unexpected error occurred"
+
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
   }
-};
+}
 </script>

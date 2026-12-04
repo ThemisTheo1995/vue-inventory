@@ -1,7 +1,8 @@
+
 <!-- src/features/sell_orders/views/sellOrderDetailView.vue -->
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto print:space-y-4 print:pb-0">
-    
+
     <!-- Breadcrumb Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -56,7 +57,7 @@
 
     <!-- Main Detail Content -->
     <div v-else class="space-y-6">
-      
+
       <!-- Status Banner & Header Card -->
       <BaseCard class="flex flex-col md:flex-row md:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 print:!border-none print:!shadow-none print:!bg-transparent print:!p-0 print:!ring-0">
         <div class="flex items-start gap-4">
@@ -77,10 +78,10 @@
         </div>
 
         <!-- Order Stage Transitions Action Bar -->
-        <div v-if="!isReadOnly" class="flex flex-wrap items-center gap-2.5 print:hidden">
+        <div v-if="canUpdateSellOrders" class="flex flex-wrap items-center gap-2.5 print:hidden">
           <button
             v-if="so.status === 'DRAFT'"
-            @click="isEditModalOpen = true"
+            @click="openEditModal"
             class="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             <Edit2 class="w-4 h-4" />
@@ -118,11 +119,11 @@
 
       <!-- Detail Layout Columns -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 print:block">
-        
+
         <!-- Main Line Items List (Col span 2) -->
         <div class="lg:col-span-2 flex flex-col space-y-6">
           <BaseCard class="flex flex-col flex-1 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 overflow-hidden bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl print:!border-none print:!shadow-none print:!bg-transparent print:!ring-0">
-            
+
             <div class="p-5 border-b border-slate-200/60 dark:border-slate-800/60 bg-white/50 dark:bg-slate-900/50 print:!border-b print:!border-slate-300 print:!p-0 print:!pb-2">
               <h3 class="text-lg font-black text-slate-900 dark:text-white">
                 Line Items
@@ -133,7 +134,7 @@
             </div>
 
             <div class="flex-1 overflow-y-auto bg-slate-50/30 dark:bg-slate-900/30 print:!bg-transparent">
-              
+
               <!-- Empty State -->
               <div v-if="so.sell_order_lines.length === 0" class="p-12 text-center">
                 <p class="text-slate-500 dark:text-slate-400 font-medium">No line items added to this sell order.</p>
@@ -142,8 +143,8 @@
               <template v-else>
                 <!-- MOBILE LIST VIEW (Cards) -->
                 <div class="md:hidden flex flex-col divide-y divide-slate-100 dark:divide-slate-800/60 print:hidden">
-                  <div 
-                    v-for="line in so.sell_order_lines" 
+                  <div
+                    v-for="line in so.sell_order_lines"
                     :key="line.id"
                     class="p-4 sm:p-5"
                   >
@@ -229,7 +230,7 @@
 
         <!-- Sidebar (Col span 1) -->
         <div class="space-y-6">
-          
+
           <!-- Customer Details Card -->
           <BaseCard class="border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 print:!border print:!border-slate-300 print:!shadow-none print:!bg-transparent print:!ring-0">
             <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-5 print:!text-black">
@@ -306,7 +307,7 @@
 
     <!-- Edit SO Modal -->
     <SellOrderEditModal
-      v-if="so"
+      v-if="so && canUpdateSellOrders"
       :is-open="isEditModalOpen"
       :workspace-id="workspaceId"
       :so="so"
@@ -316,6 +317,7 @@
 
     <!-- Status Transition Modal -->
     <StatusTransitionModal
+      v-if="canUpdateSellOrders"
       :is-open="isTransitionModalOpen"
       :workspace-id="workspaceId"
       :target-status="transitionTargetStatus"
@@ -329,12 +331,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, h } from "vue"
 import { useRoute } from "vue-router"
-import { 
-  ArrowLeft, FileText, Printer, AlertTriangle, Edit2, 
-  Send, CheckCircle, XCircle, Mail, Calendar 
+import {
+  ArrowLeft, FileText, Printer, AlertTriangle, Edit2,
+  Send, CheckCircle, XCircle, Mail, Calendar
 } from "lucide-vue-next"
 
 import { useToast } from "@/composables/useToast"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseCard from "@/components/ui/BaseCard.vue"
 import SellOrderEditModal from "./SellOrderEditModal.vue"
@@ -371,7 +374,15 @@ const route = useRoute()
 const workspaceId = route.params.workspaceId as string
 const soId = route.params.id as string
 
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+const authStore = useAuthStore()
+
+const canReadSellOrders = computed(() =>
+  authStore.canReadModule("sell_orders")
+)
+
+const canUpdateSellOrders = computed(() =>
+  authStore.canUpdateModule("sell_orders")
+)
 
 const { showToast } = useToast()
 
@@ -384,18 +395,24 @@ const isTransitionModalOpen = ref(false)
 const transitionTargetStatus = ref<SellOrderStatus>('CONFIRMED')
 
 const fetchSODetails = async () => {
+  if (!canReadSellOrders.value) {
+    so.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     so.value = await sellOrderService.getOne(workspaceId, soId)
   } catch (err: any) {
-    const errorMessage = 
-        err.response?.data?.detail || 
-        err.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      err.response?.data?.detail ||
+      err.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
   } finally {
@@ -412,32 +429,41 @@ const formatDate = (isoString?: string) => {
   })
 }
 
+const openEditModal = () => {
+  if (!canUpdateSellOrders.value || !so.value || so.value.status !== "DRAFT") return
+  isEditModalOpen.value = true
+}
+
 const openTransitionModal = (status: SellOrderStatus) => {
+  if (!canUpdateSellOrders.value || !so.value) return
+
   transitionTargetStatus.value = status
   isTransitionModalOpen.value = true
 }
 
 const handleTransitionConfirmed = async (payload?: { binId?: string }) => {
+  if (!canUpdateSellOrders.value) return
+
   const nextStatus = transitionTargetStatus.value
 
   try {
-    await sellOrderService.update(workspaceId, soId, { 
+    await sellOrderService.update(workspaceId, soId, {
       status: nextStatus,
-      bin_id: payload?.binId 
+      bin_id: payload?.binId
     })
-    
+
     showToast(`SO successfully moved to ${nextStatus}`, "success")
     isTransitionModalOpen.value = false
     await fetchSODetails()
   } catch (err: any) {
-    const errorMessage = 
-        err.response?.data?.detail || 
-        err.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      err.response?.data?.detail ||
+      err.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
     throw err
@@ -445,6 +471,7 @@ const handleTransitionConfirmed = async (payload?: { binId?: string }) => {
 }
 
 const printSO = () => {
+  if (!canReadSellOrders.value || !so.value) return
   window.print()
 }
 
@@ -459,6 +486,7 @@ onMounted(() => {
     margin: 1.5cm;
     size: auto;
   }
+
   body {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

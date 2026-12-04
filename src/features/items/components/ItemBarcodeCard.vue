@@ -1,7 +1,7 @@
 <!-- src/views/items/ItemBarcodeCard.vue -->
 <template>
-  <BaseCard 
-    v-if="item.barcode_id" 
+  <BaseCard
+    v-if="canReadItems && item.barcode_id"
     class="border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-4 sm:p-6 flex flex-col"
   >
     <div class="flex items-center justify-between mb-4">
@@ -15,7 +15,7 @@
       <!-- Print Button -->
       <button
         @click="printLabels"
-        :disabled="isGenerating"
+        :disabled="isGenerating || !canReadItems"
         class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all active:scale-95 cursor-pointer shadow-sm border border-slate-200/60 dark:border-slate-700/60 disabled:opacity-50 disabled:cursor-not-allowed"
         title="Print item barcode labels"
       >
@@ -23,9 +23,9 @@
         <span>Print Labels</span>
       </button>
     </div>
-    
+
     <div class="flex flex-col items-center justify-center p-6 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-100 dark:border-slate-800/60 min-h-[170px]">
-      <!-- Generating / Polling Spinner State (polls for up to 6-8s before timing out) -->
+      <!-- Generating / Polling Spinner State -->
       <div v-if="isGenerating" class="flex flex-col items-center justify-center space-y-3 py-2">
         <div class="mx-auto w-16 h-16 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-full flex items-center justify-center ring-8 ring-blue-500/10">
           <Loader2 class="w-8 h-8 animate-spin" />
@@ -37,13 +37,14 @@
 
       <!-- QR Code Container -->
       <div v-else-if="!barcodeImageError" class="bg-white dark:bg-slate-200 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm transition-all">
-        <img 
-          :src="barcodeImageUrl" 
+        <img
+          :src="barcodeImageUrl"
           :alt="`QR Code for ${item.title}`"
           class="w-32 h-32 object-contain mix-blend-multiply dark:opacity-85 dark:brightness-90 transition-all"
           @error="barcodeImageError = true"
         />
       </div>
+
       <div v-else class="flex flex-col items-center justify-center w-32 h-32 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400">
         <QrCode class="w-8 h-8 opacity-50 mb-2" />
         <span class="text-[10px] font-medium text-center px-2">Preview unavailable</span>
@@ -55,7 +56,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { QrCode, Printer, Loader2 } from 'lucide-vue-next'
+
 import BaseCard from '@/components/ui/BaseCard.vue'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 import type { Item } from '../types/item.types'
 
 const props = defineProps<{
@@ -63,14 +66,24 @@ const props = defineProps<{
   item: Item
 }>()
 
+const authStore = useAuthStore()
+
+const canReadItems = computed(() =>
+  authStore.canReadModule('items')
+)
+
 const isGenerating = ref(false)
 const barcodeImageError = ref(false)
+
 let retryTimer: number | null = null
 
 const barcodeImageUrl = computed<string | undefined>(() => {
-  if (!props.item?.barcode_id) return undefined
+  if (!canReadItems.value || !props.item?.barcode_id) {
+    return undefined
+  }
 
   const baseUrl = import.meta.env.VITE_S3_BARCODE_URL
+
   const filename = props.item.barcode_id.endsWith('.png')
     ? props.item.barcode_id
     : `${props.item.barcode_id}.png`
@@ -78,14 +91,23 @@ const barcodeImageUrl = computed<string | undefined>(() => {
   return `${baseUrl}/${props.workspaceId}/items/${filename}`
 })
 
+const clearRetryTimer = () => {
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer)
+    retryTimer = null
+  }
+}
+
 const checkImageAvailability = () => {
-  if (!props.item?.barcode_id) return
+  if (!canReadItems.value || !props.item?.barcode_id) return
+
   isGenerating.value = true
   barcodeImageError.value = false
 
-  if (retryTimer) clearTimeout(retryTimer)
+  clearRetryTimer()
 
   const url = barcodeImageUrl.value
+
   if (!url) {
     isGenerating.value = false
     barcodeImageError.value = true
@@ -97,16 +119,29 @@ const checkImageAvailability = () => {
   const intervalMs = 1500
 
   const attemptLoad = () => {
+    if (!canReadItems.value) {
+      isGenerating.value = false
+      return
+    }
+
     attempts++
+
     const img = new Image()
     img.src = `${url}?t=${Date.now()}`
 
     img.onload = () => {
+      if (!canReadItems.value) return
+
       isGenerating.value = false
       barcodeImageError.value = false
     }
 
     img.onerror = () => {
+      if (!canReadItems.value) {
+        isGenerating.value = false
+        return
+      }
+
       if (attempts < maxAttempts) {
         retryTimer = window.setTimeout(attemptLoad, intervalMs)
       } else {
@@ -120,23 +155,36 @@ const checkImageAvailability = () => {
 }
 
 watch(
-  () => props.item?.barcode_id,
-  (newVal, oldVal) => {
-    if (newVal && newVal !== oldVal) {
+  () => ({
+    barcodeId: props.item?.barcode_id,
+    hasReadAccess: canReadItems.value
+  }),
+  (current, previous) => {
+    if (!current.hasReadAccess) {
+      clearRetryTimer()
+      isGenerating.value = false
+      barcodeImageError.value = false
+      return
+    }
+
+    if (
+      current.barcodeId &&
+      (
+        current.barcodeId !== previous?.barcodeId ||
+        current.hasReadAccess !== previous?.hasReadAccess
+      )
+    ) {
       checkImageAvailability()
     }
   },
   { immediate: true }
 )
 
-onUnmounted(() => {
-  if (retryTimer) clearTimeout(retryTimer)
-})
-
 const printLabels = () => {
-  if (!barcodeImageUrl.value || !props.item) return
+  if (!canReadItems.value || !barcodeImageUrl.value || !props.item) return
 
   const printWindow = window.open('', '_blank', 'width=800,height=600')
+
   if (!printWindow) return
 
   const labelsHtml = Array.from({ length: 18 })
@@ -178,4 +226,8 @@ const printLabels = () => {
 
   printWindow.document.close()
 }
+
+onUnmounted(() => {
+  clearRetryTimer()
+})
 </script>

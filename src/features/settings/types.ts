@@ -1,7 +1,31 @@
-/* Permission */
-export type Role = 'full_admin' | 'edit_only' | 'read_only'
+
+/* Workspace permissions */
+
+export type Role =
+  | 'full_admin'
+  | 'edit_only'
+  | 'read_only'
+  | 'mixed'
 
 export type InvitationStatus = 'active' | 'pending'
+
+export type WorkspaceModule =
+  | 'dashboard'
+  | 'bins'
+  | 'items'
+  | 'inventory'
+  | 'purchase_orders'
+  | 'sell_orders'
+  | 'customers'
+  | 'suppliers'
+  | 'settings'
+
+export type WorkspacePermission = 'no_access' | 'read' | 'update'
+
+export interface ModulePermission {
+  module: WorkspaceModule
+  permission: WorkspacePermission
+}
 
 export interface RoleDefinition {
   name: string
@@ -15,15 +39,17 @@ export interface TeamMember {
   email: string
   role: Role
   status: InvitationStatus
+  permissions?: ModulePermission[]
 }
 
 export interface InvitePayload {
   email: string
   role: Role
+  permissions?: ModulePermission[]
 }
 
-
 /* Contact */
+
 export interface WorkspaceContact {
   id: string
   name: string
@@ -38,8 +64,8 @@ export interface WorkspaceContact {
 
 export interface WorkspaceContactUpdate extends Partial<WorkspaceContact> {}
 
-
 /* Pricing */
+
 type MetricUsage = {
   used: number
   total: number

@@ -1,9 +1,10 @@
+
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateSuppliers"
     title="Add New Supplier"
     description="Add a new vendor or partner to your workspace"
-    @close="$emit('close')"
+    @close="emit('close')"
   >
     <template #icon>
       <Users class="w-4 h-4" />
@@ -14,7 +15,7 @@
       class="space-y-5"
       @submit.prevent
     >
-      <!-- Consolidated into a single Supplier Name field to match your backend schema -->
+      <!-- Supplier Name -->
       <div class="space-y-2">
         <label class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           Supplier Name <span class="text-red-500">*</span>
@@ -24,6 +25,7 @@
           v-model="form.name"
           required
           type="text"
+          :disabled="!canUpdateSuppliers"
           class="w-full rounded-xl border border-slate-200 dark:border-slate-700
                  bg-white dark:bg-slate-900
                  text-slate-900 dark:text-white
@@ -33,7 +35,8 @@
                  focus:outline-none
                  focus:ring-2
                  focus:ring-brand-500/20
-                 focus:border-brand-500"
+                 focus:border-brand-500
+                 disabled:opacity-50 disabled:cursor-not-allowed"
           placeholder="e.g. ACME Industrial Spares"
         />
       </div>
@@ -47,6 +50,7 @@
           v-model="form.email"
           required
           type="email"
+          :disabled="!canUpdateSuppliers"
           class="w-full rounded-xl border border-slate-200 dark:border-slate-700
                  bg-white dark:bg-slate-900
                  text-slate-900 dark:text-white
@@ -56,7 +60,8 @@
                  focus:outline-none
                  focus:ring-2
                  focus:ring-brand-500/20
-                 focus:border-brand-500"
+                 focus:border-brand-500
+                 disabled:opacity-50 disabled:cursor-not-allowed"
           placeholder="orders@acme.com"
         />
       </div>
@@ -66,7 +71,7 @@
       <div class="flex items-center gap-3">
         <button
           type="button"
-          @click="$emit('close')"
+          @click="emit('close')"
           class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700
                  bg-white dark:bg-slate-900
                  text-slate-700 dark:text-slate-300
@@ -78,12 +83,14 @@
 
         <AsyncButton
           :action="submitSupplier"
+          :disabled="!canUpdateSuppliers"
           class="flex-1 rounded-xl bg-slate-900 dark:bg-white
                  text-white dark:text-slate-900
                  font-bold
                  px-4 py-2.5
                  hover:opacity-90
-                 transition cursor-pointer flex items-center justify-center shadow-sm"
+                 transition cursor-pointer flex items-center justify-center shadow-sm
+                 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Save Supplier
         </AsyncButton>
@@ -93,14 +100,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Users } from "lucide-vue-next"
 
 import BaseModal from "@/components/ui/BaseModal.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
 import { supplierService } from "../services/supplier.service"
-import type { SupplierCreate } from "../types/supplier.types"
+import type { Supplier, SupplierCreate } from "../types/supplier.types"
 import { useToast } from "@/composables/useToast"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { sanitizeEmail } from "@/utils/validation"
 
 const props = defineProps<{
@@ -110,8 +118,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "close"): void
-  (e: "created", supplier: any): void
+  (e: "created", supplier: Supplier): void
 }>()
+
+const authStore = useAuthStore()
+
+const canUpdateSuppliers = computed(() =>
+  authStore.canUpdateModule("suppliers")
+)
 
 const { showToast } = useToast()
 const formRef = ref<HTMLFormElement | null>(null)
@@ -124,16 +138,18 @@ const form = ref<SupplierCreate>({
 watch(
   () => props.isOpen,
   (open) => {
-    if (open) {
-      form.value = {
-        name: "",
-        email: ""
-      }
+    if (!open || !canUpdateSuppliers.value) return
+
+    form.value = {
+      name: "",
+      email: ""
     }
   }
 )
 
 const submitSupplier = async () => {
+  if (!canUpdateSuppliers.value) return
+
   if (formRef.value && !formRef.value.reportValidity()) {
     throw new Error("Validation failed")
   }
@@ -144,24 +160,28 @@ const submitSupplier = async () => {
       email: sanitizeEmail(form.value.email)
     }
 
-    const newSupplier = await supplierService.create(props.workspaceId, payload)
-    
+    const newSupplier = await supplierService.create(
+      props.workspaceId,
+      payload
+    )
+
     showToast("Supplier added successfully", "success")
     emit("created", newSupplier)
     emit("close")
   } catch (error: any) {
     if (error.message !== "Validation failed") {
-      const errorMessage = 
-          error.response?.data?.detail || 
-          error.message || 
-          "An unexpected error occurred"
+      const errorMessage =
+        error.response?.data?.detail ||
+        error.message ||
+        "An unexpected error occurred"
 
-      const displayMessage = Array.isArray(errorMessage) 
-          ? errorMessage[0].msg 
-          : errorMessage
+      const displayMessage = Array.isArray(errorMessage)
+        ? errorMessage[0].msg
+        : errorMessage
 
       showToast(displayMessage, "error")
     }
+
     throw error
   }
 }

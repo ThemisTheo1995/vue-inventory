@@ -1,10 +1,11 @@
+
 <!-- src/features/views/items/ItemCreateModal.vue -->
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateItems"
     title="Add New Item"
     description="Add a new product to your workspace catalog"
-    @close="$emit('close')"
+    @close="handleClose"
   >
     <template #icon>
       <Package class="w-4 h-4" />
@@ -100,7 +101,7 @@
       <div class="flex items-center gap-3">
         <button
           type="button"
-          @click="$emit('close')"
+          @click="handleClose"
           class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700
                  bg-white dark:bg-slate-900
                  text-slate-700 dark:text-slate-300
@@ -112,6 +113,7 @@
 
         <AsyncButton
           :action="submitItem"
+          :disabled="!canUpdateItems"
           class="flex-1 rounded-xl bg-slate-900 dark:bg-white
                  text-white dark:text-slate-900
                  font-bold
@@ -127,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Package } from "lucide-vue-next"
 
 import BaseModal from "@/components/ui/BaseModal.vue"
@@ -136,6 +138,7 @@ import { itemService } from "../services/item.service"
 import type { ItemCreate } from "../types/item.types"
 import { useToast } from "@/composables/useToast"
 import { priceFormatter } from "@/utils/priceFormatter"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 
 const props = defineProps<{
   isOpen: boolean
@@ -146,6 +149,12 @@ const emit = defineEmits<{
   (e: "close"): void
   (e: "created", item: any): void
 }>()
+
+const authStore = useAuthStore()
+
+const canUpdateItems = computed(() =>
+  authStore.canUpdateModule("items")
+)
 
 const { showToast } = useToast()
 
@@ -161,11 +170,11 @@ const form = ref<ItemCreate>({
   base_price: null
 })
 
-// Reset on open/close
+// Reset on open
 watch(
   () => props.isOpen,
   (open) => {
-    if (open) {
+    if (open && canUpdateItems.value) {
       form.value = {
         title: "",
         sku: "",
@@ -180,11 +189,19 @@ watch(
  * Direct input listener to intercept changes on our classified price target
  */
 const onPriceInput = (event: Event) => {
+  if (!canUpdateItems.value) return
+
   const el = event.target as HTMLInputElement
   displayPrice.value = priceFormatter.formatElement(el, "js-price-input")
 }
 
+const handleClose = () => {
+  emit("close")
+}
+
 const submitItem = async () => {
+  if (!canUpdateItems.value) return
+
   const trimmedTitle = form.value.title.trim()
   const trimmedSku = form.value.sku.trim().toUpperCase()
 
@@ -209,19 +226,19 @@ const submitItem = async () => {
 
   try {
     const newItem = await itemService.create(props.workspaceId, payload)
-    
+
     showToast("Item created successfully", "success")
     emit("created", newItem)
     emit("close")
   } catch (error: any) {
-    const errorMessage = 
-        error.response?.data?.detail || 
-        error.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
     throw error

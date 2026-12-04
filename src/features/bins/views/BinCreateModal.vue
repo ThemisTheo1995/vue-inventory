@@ -1,7 +1,7 @@
-<!-- src/views/bins/BinCreateModal.vue -->
+
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateBins"
     title="Add New Bin"
     description="Add a new warehouse bin location or zone"
     @close="$emit('close')"
@@ -92,13 +92,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Box } from "lucide-vue-next"
-import AsyncButton from "@/components/layout/AsyncButton.vue"
 
+import AsyncButton from "@/components/layout/AsyncButton.vue"
 import BaseModal from "@/components/ui/BaseModal.vue"
-import { binService } from "../services/bin.service.ts"
-import type { BinCreate } from "../types/bin.types"
+
+import { useAuthStore } from "@/features/auth/services/auth.store"
+import { binService } from "../services/bin.service"
+import type { Bin, BinCreate } from "../types/bin.types"
 import { useToast } from "@/composables/useToast"
 
 const props = defineProps<{
@@ -108,10 +110,15 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "close"): void
-  (e: "created", bin: any): void
+  (e: "created", bin: Bin): void
 }>()
 
+const authStore = useAuthStore()
 const { showToast } = useToast()
+
+const canUpdateBins = computed(() =>
+  authStore.canUpdateModule("bins")
+)
 
 const form = ref<BinCreate>({
   code: "",
@@ -131,7 +138,12 @@ watch(
 )
 
 const submitBin = async () => {
+  if (!canUpdateBins.value) {
+    return
+  }
+
   const formEl = document.getElementById("create-bin-form") as HTMLFormElement
+
   if (formEl && !formEl.checkValidity()) {
     formEl.reportValidity()
     return
@@ -145,21 +157,21 @@ const submitBin = async () => {
 
   try {
     const newBin = await binService.createBin(props.workspaceId, payload)
-    
+
     showToast("Bin created successfully", "success")
     emit("created", newBin)
     emit("close")
   } catch (error: any) {
-    const errorMessage = 
-        error.response?.data?.detail || 
-        error.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
   }
-};
+}
 </script>

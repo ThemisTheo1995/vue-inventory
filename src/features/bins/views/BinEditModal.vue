@@ -1,7 +1,7 @@
-<!-- src/views/bins/BinEditModal.vue -->
+
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateBins"
     title="Edit Bin Location"
     description="Update warehouse bin code or zone details"
     @close="$emit('close')"
@@ -92,11 +92,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Box } from "lucide-vue-next"
-import AsyncButton from "@/components/layout/AsyncButton.vue"
 
+import AsyncButton from "@/components/layout/AsyncButton.vue"
 import BaseModal from "@/components/ui/BaseModal.vue"
+
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { binService } from "../services/bin.service"
 import type { Bin, BinUpdate } from "../types/bin.types"
 import { useToast } from "@/composables/useToast"
@@ -112,7 +114,12 @@ const emit = defineEmits<{
   (e: "updated", bin: Bin): void
 }>()
 
+const authStore = useAuthStore()
 const { showToast } = useToast()
+
+const canUpdateBins = computed(() =>
+  authStore.canUpdateModule("bins")
+)
 
 const form = ref<BinUpdate>({
   code: props.bin.code,
@@ -132,7 +139,12 @@ watch(
 )
 
 const submitEdit = async () => {
+  if (!canUpdateBins.value) {
+    return
+  }
+
   const formEl = document.getElementById("edit-bin-form") as HTMLFormElement
+
   if (formEl && !formEl.checkValidity()) {
     formEl.reportValidity()
     return
@@ -140,26 +152,32 @@ const submitEdit = async () => {
 
   const payload: BinUpdate = {
     code: form.value.code ? form.value.code.trim().toUpperCase() : undefined,
-    zone: form.value.zone !== undefined ? (form.value.zone?.trim() ? form.value.zone.trim() : null) : undefined
+    zone: form.value.zone !== undefined
+      ? (form.value.zone?.trim() ? form.value.zone.trim() : null)
+      : undefined
   }
 
   try {
-    const updatedBin = await binService.updateBin(props.workspaceId, props.bin.id, payload)
-    
+    const updatedBin = await binService.updateBin(
+      props.workspaceId,
+      props.bin.id,
+      payload
+    )
+
     showToast("Bin updated successfully", "success")
     emit("updated", updatedBin)
     emit("close")
   } catch (error: any) {
-    const errorMessage = 
-        error.response?.data?.detail || 
-        error.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
   }
-};
+}
 </script>

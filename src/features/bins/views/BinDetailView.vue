@@ -1,7 +1,6 @@
-<!-- src/views/bins/BinDetailView.vue -->
+
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
-    
     <!-- Breadcrumb Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-4 min-w-0">
@@ -36,7 +35,6 @@
 
       <!-- Bin Data View -->
       <template v-else-if="bin">
-        
         <!-- Header Profile Card -->
         <BaseCard class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
           <div class="flex items-center gap-4 sm:gap-5 min-w-0 flex-1 w-full sm:w-auto">
@@ -58,7 +56,7 @@
 
           <!-- Actions (Edit button - synchronous modal trigger) -->
           <div
-            v-if="!isReadOnly"
+            v-if="canUpdateBins"
             class="flex items-center gap-3 w-full sm:w-auto shrink-0"
           >
             <button
@@ -73,14 +71,13 @@
 
         <!-- Dynamic Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
           <!-- Column 1: Details Sidebar -->
           <div class="lg:col-span-1 flex flex-col space-y-6">
             <BaseCard class="flex-1 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
               <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-6">
                 Bin Properties
               </h3>
-              
+
               <div class="space-y-5">
                 <!-- Bin ID -->
                 <div>
@@ -89,7 +86,7 @@
                     <span class="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300 break-all whitespace-normal flex-1" :title="bin.id">
                       {{ bin.id }}
                     </span>
-                    <button 
+                    <button
                       @click="copyIdToClipboard(bin.id)"
                       class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-all opacity-0 group-hover/id:opacity-100 shrink-0 cursor-pointer"
                       title="Copy Bin ID"
@@ -172,14 +169,13 @@
               </template>
             </LoadMoreListCard>
           </div>
-
         </div>
       </template>
     </div>
 
     <!-- Edit Modal Integration -->
     <BinEditModal
-      v-if="bin && !isReadOnly"
+      v-if="bin && canUpdateBins"
       :is-open="isEditModalOpen"
       :workspace-id="workspaceId"
       :bin="bin"
@@ -201,11 +197,19 @@ import { formatDate } from '@/utils/dateFormatter'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BinEditModal from './BinEditModal.vue'
 import LoadMoreListCard from '@/components/ui/BaseLoadMoreCard.vue'
+
+import { useAuthStore } from '@/features/auth/services/auth.store'
+
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+
 const workspaceId = route.params.workspaceId as string
 const binId = route.params.id as string
-const isReadOnly = computed(() => localStorage.getItem('role') === 'read_only')
+
+const canUpdateBins = computed(() =>
+  authStore.canUpdateModule('bins')
+)
 
 const bin = ref<BinDetail | null>(null)
 const isLoading = ref<boolean>(true)
@@ -259,7 +263,7 @@ const copyIdToClipboard = async (text: string): Promise<void> => {
 }
 
 const onBinUpdated = (updatedBin: Bin): void => {
-  if (isReadOnly.value || !bin.value) return
+  if (!canUpdateBins.value || !bin.value) return
   bin.value = {
     ...updatedBin,
     inventory_items: bin.value.inventory_items

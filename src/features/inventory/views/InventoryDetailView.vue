@@ -1,7 +1,7 @@
+
 <!-- src/features/views/inventory/InventoryDetailView.vue -->
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto px-4 sm:px-6">
-    
     <!-- Breadcrumb Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-4 min-w-0">
@@ -36,7 +36,6 @@
 
       <!-- Inventory Data View -->
       <template v-else-if="inventory">
-        
         <!-- Header Profile Card -->
         <BaseCard class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
           <div class="flex items-center gap-4 sm:gap-5 min-w-0 flex-1 w-full sm:w-auto">
@@ -66,12 +65,12 @@
 
           <!-- Actions (Adjust Stock & Transfer Buttons) -->
           <div
-            v-if="!isReadOnly"
+            v-if="canUpdateInventory"
             class="flex items-center gap-3 w-full sm:w-auto shrink-0"
           >
             <!-- Transfer Stock Button -->
             <button
-              @click="isTransferModalOpen = true"
+              @click="openTransferModal"
               class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm shadow-sm active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <ArrowLeftRight class="w-4 h-4 text-brand-500" />
@@ -80,7 +79,7 @@
 
             <!-- Adjust Stock Button -->
             <button
-              @click="isAdjustModalOpen = true"
+              @click="openAdjustModal"
               class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm overflow-hidden shadow-md hover:shadow-lg hover:shadow-brand-500/20 active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <TrendingUp class="w-4 h-4" />
@@ -99,14 +98,13 @@
 
         <!-- Dynamic Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
           <!-- Column 1: Inventory Properties Sidebar -->
           <div class="lg:col-span-1 flex flex-col space-y-6">
             <BaseCard class="flex-1 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
               <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-6">
                 Record Properties
               </h3>
-              
+
               <div class="space-y-5">
                 <!-- Inventory ID -->
                 <div>
@@ -115,7 +113,7 @@
                     <span class="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300 break-all whitespace-normal flex-1" :title="inventory.id">
                       {{ inventory.id }}
                     </span>
-                    <button 
+                    <button
                       @click="copyIdToClipboard(inventory.id)"
                       class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-all opacity-0 group-hover/id:opacity-100 shrink-0 cursor-pointer"
                       title="Copy Inventory ID"
@@ -168,73 +166,71 @@
               empty-description="When stock mutations or movements occur for this item and bin, they will be registered here."
               @load-more="loadMoreMovements"
             >
-            <!-- Scoped Item Row Slot -->
-            <template #item="{ item: movement }">
-              <div 
-                class="flex items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl bg-white dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/60 shadow-sm hover:shadow-md transition-shadow"
-              >
-                <!-- Movement Icon -->
-                <div 
-                  :class="[
-                    'flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0 shadow-inner mt-0.5',
-                    movement.quantity_change > 0 
-                      ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' 
-                      : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400'
-                  ]"
+              <!-- Scoped Item Row Slot -->
+              <template #item="{ item: movement }">
+                <div
+                  class="flex items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl bg-white dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800/60 shadow-sm hover:shadow-md transition-shadow"
                 >
-                  <TrendingUp v-if="movement.quantity_change > 0" class="w-4 h-4 sm:w-5 sm:h-5" />
-                  <TrendingDown v-else class="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-
-                <!-- Details -->
-                <div class="flex-1 min-w-0 space-y-1">
-                  <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                    {{ formatReferenceType(movement.reference_type) }}
-                  </p>
-                  
-                  <div class="flex items-center gap-1.5 sm:gap-2">
-                    <Clock class="w-3 h-3 text-slate-400 shrink-0" />
-                    <span class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                      {{ formatDateTime(movement.created_at) }}
-                    </span>
-                  </div>
-
-                  <!-- Notes Field -->
-                  <p
-                    v-if="movement.notes"
-                    class="movement-notes text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2.5 py-1.5 border border-slate-200/50 dark:border-slate-700/50 break-words mt-1.5"
-                  >
-                    <span class="font-semibold text-slate-500 dark:text-slate-400">Note:</span>
-                    {{ movement.notes }}
-                  </p>
-                </div>
-
-                <!-- Quantity Badge -->
-                <div class="shrink-0 text-right">
-                  <span 
+                  <!-- Movement Icon -->
+                  <div
                     :class="[
-                      'inline-flex items-center justify-center px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-mono font-black border shadow-sm',
-                      movement.quantity_change > 0 
-                        ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50' 
-                        : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/50'
+                      'flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0 shadow-inner mt-0.5',
+                      movement.quantity_change > 0
+                        ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400'
                     ]"
                   >
-                    {{ movement.quantity_change > 0 ? '+' : '' }}{{ movement.quantity_change }}
-                  </span>
+                    <TrendingUp v-if="movement.quantity_change > 0" class="w-4 h-4 sm:w-5 sm:h-5" />
+                    <TrendingDown v-else class="w-4 h-4 sm:w-5 sm:h-5" />
+                  </div>
+
+                  <!-- Details -->
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                      {{ formatReferenceType(movement.reference_type) }}
+                    </p>
+
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                      <Clock class="w-3 h-3 text-slate-400 shrink-0" />
+                      <span class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {{ formatDateTime(movement.created_at) }}
+                      </span>
+                    </div>
+
+                    <!-- Notes Field -->
+                    <p
+                      v-if="movement.notes"
+                      class="movement-notes text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2.5 py-1.5 border border-slate-200/50 dark:border-slate-700/50 break-words mt-1.5"
+                    >
+                      <span class="font-semibold text-slate-500 dark:text-slate-400">Note:</span>
+                      {{ movement.notes }}
+                    </p>
+                  </div>
+
+                  <!-- Quantity Badge -->
+                  <div class="shrink-0 text-right">
+                    <span
+                      :class="[
+                        'inline-flex items-center justify-center px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-mono font-black border shadow-sm',
+                        movement.quantity_change > 0
+                          ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50'
+                          : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/50'
+                      ]"
+                    >
+                      {{ movement.quantity_change > 0 ? '+' : '' }}{{ movement.quantity_change }}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </template>
+              </template>
             </LoadMoreListCard>
           </div>
-
         </div>
-
       </template>
     </div>
 
     <!-- Stock Adjust Modal Integration -->
     <StockAdjustModal
-      v-if="inventory && !isReadOnly"
+      v-if="inventory && canUpdateInventory"
       :is-open="isAdjustModalOpen"
       :workspace-id="workspaceId"
       :preselected-item-id="inventory.item_id"
@@ -248,7 +244,7 @@
 
     <!-- Inventory Transfer Modal Integration -->
     <InventoryTransferModal
-      v-if="inventory && inventory.bin_id && !isReadOnly"
+      v-if="inventory && inventory.bin_id && canUpdateInventory"
       :is-open="isTransferModalOpen"
       :workspace-id="workspaceId"
       :item-id="inventory.item_id"
@@ -266,15 +262,15 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { 
-  ArrowLeft, 
+import {
+  ArrowLeft,
   ArrowLeftRight,
-  Calendar, 
-  Check, 
+  Calendar,
+  Check,
   Clock,
-  Copy, 
-  Package, 
-  ShelvingUnit, 
+  Copy,
+  Package,
+  ShelvingUnit,
   Tag,
   TrendingDown,
   TrendingUp
@@ -285,18 +281,28 @@ import type { InventoryExpanded } from '../types/inventory.types'
 import type { StockMovement } from '@/features/inventory/types/inventory.types'
 import type { Bin } from '@/features/bins/types/bin.types'
 import { inventoryService } from '../services/inventory.service'
-import { binService } from '@/features/bins/services/bin.service' // Adjust if bin service path differs
+import { binService } from '@/features/bins/services/bin.service'
 
 import BaseCard from '@/components/ui/BaseCard.vue'
 import LoadMoreListCard from '@/components/ui/BaseLoadMoreCard.vue'
 import StockAdjustModal from './StockAdjustModal.vue'
 import InventoryTransferModal from '@/features/inventory/components/InventoryTransferModal.vue'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 
 const route = useRoute()
 const router = useRouter()
 const workspaceId = route.params.workspaceId as string
 const inventoryId = route.params.id as string
-const isReadOnly = computed(() => localStorage.getItem('role') === 'read_only')
+
+const authStore = useAuthStore()
+
+const canReadInventory = computed(() =>
+  authStore.canReadModule('inventory')
+)
+
+const canUpdateInventory = computed(() =>
+  authStore.canUpdateModule('inventory')
+)
 
 const inventory = ref<InventoryExpanded | null>(null)
 const isLoading = ref<boolean>(true)
@@ -315,6 +321,12 @@ const movementsTotal = ref<number>(0)
 const hasMoreMovements = computed(() => movements.value.length < movementsTotal.value)
 
 const fetchInventoryDetails = async (): Promise<void> => {
+  if (!canReadInventory.value) {
+    inventory.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     const [invData, binsData] = await Promise.all([
@@ -341,7 +353,7 @@ const fetchInventoryDetails = async (): Promise<void> => {
 }
 
 const fetchMovements = async (isLoadMore = false): Promise<void> => {
-  if (!inventory.value || isMovementsLoading.value) return
+  if (!canReadInventory.value || !inventory.value || isMovementsLoading.value) return
 
   const requestedPage = isLoadMore ? movementsPage.value + 1 : 1
 
@@ -410,7 +422,19 @@ const formatReferenceType = (type: string) => {
     .join(' ')
 }
 
+const openAdjustModal = (): void => {
+  if (!canUpdateInventory.value) return
+  isAdjustModalOpen.value = true
+}
+
+const openTransferModal = (): void => {
+  if (!canUpdateInventory.value || !inventory.value?.bin_id) return
+  isTransferModalOpen.value = true
+}
+
 const onStockAdjusted = async () => {
+  if (!canUpdateInventory.value) return
+
   isAdjustModalOpen.value = false
   isTransferModalOpen.value = false
   movementsPage.value = 1

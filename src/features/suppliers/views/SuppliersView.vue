@@ -1,3 +1,4 @@
+
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -10,7 +11,7 @@
         </p>
       </div>
 
-      <div v-if="!isReadOnly" class="flex items-center shrink-0">
+      <div v-if="canUpdateSuppliers" class="flex items-center shrink-0">
         <button
           @click="isCreateModalOpen = true"
           class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-bold text-sm hover:opacity-90 active:scale-95 transition-all cursor-pointer"
@@ -24,7 +25,7 @@
     <BaseTable
       :items="suppliers"
       :is-loading="isTableLoading"
-      :is-read-only="isReadOnly"
+      :is-read-only="!canUpdateSuppliers"
       v-model:search-query="searchQuery"
       :is-searching="isSearching"
       search-placeholder="Search suppliers by name or email..."
@@ -32,7 +33,7 @@
       :total-pages="totalPages"
       :total-items="totalItems"
       :items-per-page="itemsPerPage"
-      :column-span="isReadOnly ? 3 : 4"
+      :column-span="hasSupplierActions ? 4 : 3"
       empty-title="No suppliers found"
       empty-description="Get started by adding your first vendor to the directory."
       create-button-text="Add First Supplier"
@@ -80,7 +81,7 @@
               </p>
             </div>
 
-            <div v-if="!isReadOnly" class="shrink-0" @click.stop>
+            <div v-if="canDeleteSuppliers" class="shrink-0" @click.stop>
               <AsyncButton
                 :action="() => deleteSupplier(supplier)"
                 class="p-2 -mr-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-full hover:bg-red-100/60 dark:hover:bg-red-950/60 transition-colors bg-transparent border-0 cursor-pointer flex items-center justify-center"
@@ -103,7 +104,7 @@
         <th :class="[emailColumnClass, 'px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500']">
           Email
         </th>
-        <th v-if="!isReadOnly" class="w-[10%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right">
+        <th v-if="canDeleteSuppliers" class="w-[10%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right">
           Actions
         </th>
       </template>
@@ -156,7 +157,7 @@
             </div>
           </td>
 
-          <td v-if="!isReadOnly" class="px-6 py-4 text-right">
+          <td v-if="canDeleteSuppliers" class="px-6 py-4 text-right">
             <div class="flex items-center justify-end" @click.stop>
               <AsyncButton
                 :action="() => deleteSupplier(supplier)"
@@ -172,7 +173,7 @@
     </BaseTable>
 
     <SupplierCreateModal
-      v-if="!isReadOnly"
+      v-if="canUpdateSuppliers"
       :is-open="isCreateModalOpen"
       :workspace-id="workspaceId"
       @close="isCreateModalOpen = false"
@@ -189,6 +190,7 @@ import { Plus, Trash2, Mail } from "lucide-vue-next"
 import { useConfirm } from "@/composables/useConfirm"
 import { useToast } from "@/composables/useToast"
 import { useSearch } from "@/composables/useSearch"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
@@ -201,7 +203,24 @@ import { formatDateTime } from "@/utils/dateFormatter"
 const route = useRoute()
 const router = useRouter()
 const workspaceId = route.params.workspaceId as string
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+
+const authStore = useAuthStore()
+
+const canReadSuppliers = computed(() =>
+  authStore.canReadModule("suppliers")
+)
+
+const canUpdateSuppliers = computed(() =>
+  authStore.canUpdateModule("suppliers")
+)
+
+const canDeleteSuppliers = computed(() =>
+  authStore.canDeleteModule("suppliers")
+)
+
+const hasSupplierActions = computed(() =>
+  canDeleteSuppliers.value
+)
 
 const { confirm } = useConfirm()
 const { showToast } = useToast()
@@ -214,14 +233,34 @@ const currentPage = ref(1)
 const itemsPerPage = ref(20)
 const totalItems = ref(0)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / itemsPerPage.value)))
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(totalItems.value / itemsPerPage.value))
+)
 
-const supplierColumnClass = computed(() => isReadOnly.value ? "w-[35%]" : "w-[30%]")
-const emailColumnClass = computed(() => isReadOnly.value ? "w-[45%]" : "w-[35%]")
+const supplierColumnClass = computed(() =>
+  hasSupplierActions.value ? "w-[30%]" : "w-[35%]"
+)
+
+const emailColumnClass = computed(() =>
+  hasSupplierActions.value ? "w-[35%]" : "w-[45%]"
+)
 
 const fetchSuppliers = async (searchVal = searchQuery.value) => {
+  if (!canReadSuppliers.value) {
+    suppliers.value = []
+    totalItems.value = 0
+    isLoading.value = false
+    return
+  }
+
   try {
-    const data = await supplierService.getAll(workspaceId, searchVal, currentPage.value, itemsPerPage.value)
+    const data = await supplierService.getAll(
+      workspaceId,
+      searchVal,
+      currentPage.value,
+      itemsPerPage.value
+    )
+
     suppliers.value = data.items || []
     totalItems.value = data.total || 0
   } catch (err: any) {
@@ -239,34 +278,58 @@ const fetchSuppliers = async (searchVal = searchQuery.value) => {
 }
 
 const onSearchTriggered = async (term: string) => {
+  if (!canReadSuppliers.value) return
+
   currentPage.value = 1
   await fetchSuppliers(term)
 }
 
 const { searchQuery, isSearching } = useSearch(onSearchTriggered)
-const isTableLoading = computed(() => isLoading.value || isSearching.value)
+
+const isTableLoading = computed(() =>
+  isLoading.value || isSearching.value
+)
 
 const nextPage = async () => {
+  if (!canReadSuppliers.value) return
   if (currentPage.value >= totalPages.value) return
+
   currentPage.value++
   isLoading.value = true
-  await fetchSuppliers()
-  isLoading.value = false
+
+  try {
+    await fetchSuppliers()
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const prevPage = async () => {
+  if (!canReadSuppliers.value) return
   if (currentPage.value <= 1) return
+
   currentPage.value--
   isLoading.value = true
-  await fetchSuppliers()
-  isLoading.value = false
+
+  try {
+    await fetchSuppliers()
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const navigateToSupplier = (id: string) => {
-  router.push({ name: "supplier-details", params: { id } })
+  if (!canReadSuppliers.value) return
+
+  router.push({
+    name: "supplier-details",
+    params: { id }
+  })
 }
 
 const deleteSupplier = async (supplier: Supplier) => {
+  if (!canDeleteSuppliers.value) return
+
   const confirmed = await confirm({
     title: "Archive Supplier",
     message: `Are you sure you want to archive ${supplier.name}?`,
@@ -275,16 +338,21 @@ const deleteSupplier = async (supplier: Supplier) => {
     variant: "danger"
   })
 
-  if (!confirmed) return
+  if (!confirmed || !canDeleteSuppliers.value) return
 
   try {
     await supplierService.delete(workspaceId, supplier.id)
-    suppliers.value = suppliers.value.filter((s) => s.id !== supplier.id)
+
+    suppliers.value = suppliers.value.filter(
+      (s) => s.id !== supplier.id
+    )
+
     totalItems.value = Math.max(0, totalItems.value - 1)
+
     showToast("Supplier archived successfully", "success")
 
     if (suppliers.value.length === 0 && currentPage.value > 1) {
-      prevPage()
+      await prevPage()
     }
   } catch (error) {
     console.error("Error deleting supplier:", error)
@@ -294,6 +362,8 @@ const deleteSupplier = async (supplier: Supplier) => {
 }
 
 const onSupplierCreated = (supplier: Supplier) => {
+  if (!canUpdateSuppliers.value) return
+
   suppliers.value.unshift(supplier)
   totalItems.value++
   navigateToSupplier(supplier.id)
@@ -301,6 +371,7 @@ const onSupplierCreated = (supplier: Supplier) => {
 
 onMounted(async () => {
   isLoading.value = true
+
   try {
     await fetchSuppliers()
   } finally {

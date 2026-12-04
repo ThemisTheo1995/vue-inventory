@@ -1,3 +1,4 @@
+
 <!-- src/views/sell_orders/SellOrdersView.vue -->
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
@@ -9,9 +10,9 @@
           {{ $route.meta.title || 'Sell Orders' }}
         </h1>
 
-        <div v-if="!isReadOnly" class="flex items-center shrink-0">
+        <div v-if="canUpdateSellOrders" class="flex items-center shrink-0">
           <button
-            @click="isCreateModalOpen = true"
+            @click="openCreateModal"
             v-tooltip="'New Sell Order'"
             aria-label="New Sell Order"
             class="group relative inline-flex items-center justify-center p-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-md hover:shadow-lg hover:shadow-slate-900/20 dark:hover:shadow-white/20 active:scale-95 transition-all duration-200 cursor-pointer"
@@ -39,25 +40,25 @@
       :items="sellOrders"
       :is-loading="isTableLoading"
       :is-searching="isSearching"
-      :is-read-only="isReadOnly"
+      :is-read-only="!canUpdateSellOrders"
       :current-page="currentPage"
       :total-items="totalItems"
       :items-per-page="itemsPerPage"
       :total-pages="totalPages"
       search-placeholder="SO number, Item name, SKU..."
       empty-title="No sell orders found"
-      :empty-description="isReadOnly ? 'There are currently no sell orders matching your criteria.' : 'Get started by creating your first sell order to track customer items.'"
+      :empty-description="!canUpdateSellOrders ? 'There are currently no sell orders matching your criteria.' : 'Get started by creating your first sell order to track customer items.'"
       create-button-text="Create First SO"
-      :column-span="isReadOnly ? 5 : 6"
+      :column-span="hasSellOrderActions ? 6 : 5"
       @filter-change="onFilterChange"
-      @create="isCreateModalOpen = true"
+      @create="openCreateModal"
       @prev-page="prevPage"
       @next-page="nextPage"
     >
       <!-- ================= MOBILE CARDS SLOT ================= -->
       <template #mobile-cards>
-        <div 
-          v-for="so in sellOrders" 
+        <div
+          v-for="so in sellOrders"
           :key="so.id"
           @click="navigateToSO(so.id)"
           class="relative p-4 sm:p-5
@@ -96,19 +97,20 @@
                 {{ formatCurrency(so.total_amount) }}
               </p>
             </div>
+
             <!-- Dynamic Actions -->
-            <div v-if="!isReadOnly" class="flex items-center gap-1 -mr-2" @click.stop>
+            <div v-if="hasSellOrderActions" class="flex items-center gap-1 -mr-2" @click.stop>
               <button
-                v-if="so.status === 'DRAFT'"
+                v-if="canUpdateSellOrders && so.status === 'DRAFT'"
                 @click="openTransitionModal(so, 'CONFIRMED')"
                 class="p-2 text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 rounded-full hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors border-0 cursor-pointer flex items-center justify-center bg-transparent"
                 title="Confirm Order"
               >
                 <Send class="w-4 h-4" />
               </button>
-              
+
               <button
-                v-if="so.status === 'CONFIRMED'"
+                v-if="canUpdateSellOrders && so.status === 'CONFIRMED'"
                 @click="openTransitionModal(so, 'FULLFILLED')"
                 class="p-2 text-emerald-500 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300 rounded-full hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors border-0 cursor-pointer flex items-center justify-center bg-transparent"
                 title="Fulfill Order"
@@ -117,7 +119,7 @@
               </button>
 
               <AsyncButton
-                v-if="so.status === 'DRAFT' || so.status === 'CANCELLED'"
+                v-if="canDeleteSellOrders && (so.status === 'DRAFT' || so.status === 'CANCELLED')"
                 :action="() => deleteSO(so)"
                 class="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-full hover:bg-red-50 dark:hover:bg-red-400/10 transition-colors border-0 cursor-pointer flex items-center justify-center bg-transparent"
                 title="Delete"
@@ -136,7 +138,7 @@
         <th class="w-[25%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">Customer</th>
         <th class="w-[16%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">Status</th>
         <th class="w-[12%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">Amount</th>
-        <th v-if="!isReadOnly" class="w-[9%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right">Actions</th>
+        <th v-if="hasSellOrderActions" class="w-[9%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right">Actions</th>
       </template>
 
       <!-- ================= DESKTOP TABLE ROWS SLOT ================= -->
@@ -174,7 +176,7 @@
               </div>
             </div>
           </td>
-          
+
           <td class="px-6 py-4">
             <div class="flex items-center gap-2.5">
               <div class="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
@@ -190,21 +192,21 @@
               </div>
             </div>
           </td>
-          
+
           <td class="px-6 py-4">
             <StatusBadge :status="so.status" />
           </td>
-          
+
           <td class="px-6 py-4">
             <span class="font-mono text-sm font-bold text-slate-700 dark:text-slate-200">
               {{ formatCurrency(so.total_amount) }}
             </span>
           </td>
 
-          <td v-if="!isReadOnly" class="px-6 py-4 text-right">
+          <td v-if="hasSellOrderActions" class="px-6 py-4 text-right">
             <div class="flex items-center justify-end gap-1" @click.stop>
               <button
-                v-if="so.status === 'DRAFT'"
+                v-if="canUpdateSellOrders && so.status === 'DRAFT'"
                 @click="openTransitionModal(so, 'CONFIRMED')"
                 class="p-2 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all transform active:scale-95 border-0 cursor-pointer flex items-center justify-center bg-transparent"
                 title="Confirm Order"
@@ -213,7 +215,7 @@
               </button>
 
               <button
-                v-if="so.status === 'CONFIRMED'"
+                v-if="canUpdateSellOrders && so.status === 'CONFIRMED'"
                 @click="openTransitionModal(so, 'FULLFILLED')"
                 class="p-2 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-lg transition-all transform active:scale-95 border-0 cursor-pointer flex items-center justify-center bg-transparent"
                 title="Fulfill Order"
@@ -222,7 +224,7 @@
               </button>
 
               <AsyncButton
-                v-if="so.status === 'DRAFT' || so.status === 'CANCELLED'"
+                v-if="canDeleteSellOrders && (so.status === 'DRAFT' || so.status === 'CANCELLED')"
                 :action="() => deleteSO(so)"
                 class="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-400/10 rounded-lg transition-all transform active:scale-95 border-0 cursor-pointer flex items-center justify-center bg-transparent"
                 title="Delete sell order"
@@ -235,16 +237,17 @@
       </template>
     </BaseTable>
 
-    <SellOrderCreateModal 
-      v-if="!isReadOnly" 
-      :is-open="isCreateModalOpen" 
-      :workspace-id="workspaceId" 
-      @close="isCreateModalOpen = false" 
-      @created="onSOCreated" 
+    <SellOrderCreateModal
+      v-if="canUpdateSellOrders"
+      :is-open="isCreateModalOpen"
+      :workspace-id="workspaceId"
+      @close="isCreateModalOpen = false"
+      @created="onSOCreated"
     />
 
     <!-- Status Transition Modal -->
     <StatusTransitionModal
+      v-if="canUpdateSellOrders"
       :is-open="isTransitionModalOpen"
       :workspace-id="workspaceId"
       :target-status="transitionTargetStatus"
@@ -258,8 +261,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, h } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { 
-  Plus, Trash2, Hash, User, Calendar, Send, CheckCircle 
+import {
+  Plus, Trash2, Hash, User, Calendar, Send, CheckCircle
 } from "lucide-vue-next"
 
 import { useConfirm } from "@/composables/useConfirm"
@@ -276,6 +279,7 @@ import type { SellOrder, SellOrderStatus } from "../types/sell_order.types"
 import type { TableFilter } from "@/components/ui/table/types/filter.types.ts"
 import { formatCurrency } from "@/utils/currencyFormatter.ts"
 import { formatDateTime } from "@/utils/dateFormatter.ts"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 
 // --- Helper Components ---
 const StatusBadge = (props: { status: string }) => {
@@ -302,7 +306,20 @@ const StatusBadge = (props: { status: string }) => {
 const route = useRoute()
 const router = useRouter()
 const workspaceId = route.params.workspaceId as string
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+const authStore = useAuthStore()
+
+const canReadSellOrders = computed(() =>
+  authStore.canReadModule("sell_orders")
+)
+const canUpdateSellOrders = computed(() =>
+  authStore.canUpdateModule("sell_orders")
+)
+const canDeleteSellOrders = computed(() =>
+  authStore.canDeleteModule("sell_orders")
+)
+const hasSellOrderActions = computed(() =>
+  canUpdateSellOrders.value || canDeleteSellOrders.value
+)
 
 const { confirm } = useConfirm()
 const { showToast } = useToast()
@@ -334,6 +351,14 @@ const formatCustomerName = (customer?: { first_name?: string; last_name?: string
 }
 
 const fetchSellOrders = async (searchVal = searchQuery.value) => {
+  if (!canReadSellOrders.value) {
+    sellOrders.value = []
+    totalItems.value = 0
+    tableFilters.value = []
+    isLoading.value = false
+    return
+  }
+
   try {
     const requestFilters = {
       ...selectedFilters.value,
@@ -368,11 +393,13 @@ const fetchSellOrders = async (searchVal = searchQuery.value) => {
 }
 
 const onSearchTriggered = async (term: string) => {
+  if (!canReadSellOrders.value) return
   currentPage.value = 1
   await fetchSellOrders(term)
 }
 
 const onFilterChange = async () => {
+  if (!canReadSellOrders.value) return
   currentPage.value = 1
   isLoading.value = true
   await fetchSellOrders()
@@ -383,7 +410,7 @@ const { searchQuery, isSearching } = useSearch(onSearchTriggered)
 const isTableLoading = computed(() => isLoading.value || isSearching.value)
 
 const nextPage = async () => {
-  if (currentPage.value >= totalPages.value) return
+  if (!canReadSellOrders.value || currentPage.value >= totalPages.value) return
   currentPage.value++
   isLoading.value = true
   await fetchSellOrders()
@@ -391,7 +418,7 @@ const nextPage = async () => {
 }
 
 const prevPage = async () => {
-  if (currentPage.value <= 1) return
+  if (!canReadSellOrders.value || currentPage.value <= 1) return
   currentPage.value--
   isLoading.value = true
   await fetchSellOrders()
@@ -399,39 +426,46 @@ const prevPage = async () => {
 }
 
 const navigateToSO = (id: string) => {
+  if (!canReadSellOrders.value) return
   router.push({ name: "sell-order-details", params: { workspaceId, id } })
 }
 
+const openCreateModal = () => {
+  if (!canUpdateSellOrders.value) return
+  isCreateModalOpen.value = true
+}
+
 const openTransitionModal = (so: SellOrder, nextStatus: SellOrderStatus) => {
+  if (!canUpdateSellOrders.value) return
   selectedOrderForTransition.value = so
   transitionTargetStatus.value = nextStatus
   isTransitionModalOpen.value = true
 }
 
 const handleTransitionConfirmed = async (payload?: { binId?: string }) => {
-  if (!selectedOrderForTransition.value) return
+  if (!canUpdateSellOrders.value || !selectedOrderForTransition.value) return
   const so = selectedOrderForTransition.value
   const nextStatus = transitionTargetStatus.value
 
   try {
-    await sellOrderService.update(workspaceId, so.id, { 
+    await sellOrderService.update(workspaceId, so.id, {
       status: nextStatus,
-      bin_id: payload?.binId 
+      bin_id: payload?.binId
     })
-    
+
     showToast(`SO successfully moved to ${nextStatus}`, "success")
     so.status = nextStatus
     isTransitionModalOpen.value = false
     selectedOrderForTransition.value = null
   } catch (err: any) {
-    const errorMessage = 
-        err.response?.data?.detail || 
-        err.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      err.response?.data?.detail ||
+      err.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
     throw err
@@ -439,6 +473,8 @@ const handleTransitionConfirmed = async (payload?: { binId?: string }) => {
 }
 
 const deleteSO = async (so: SellOrder) => {
+  if (!canDeleteSellOrders.value) return
+
   const confirmed = await confirm({
     title: "Delete Sell Order",
     message: `Are you sure you want to delete sell order ${so.so_number}? This action cannot be undone.`,
@@ -447,14 +483,14 @@ const deleteSO = async (so: SellOrder) => {
     variant: "danger"
   })
 
-  if (!confirmed) return
+  if (!confirmed || !canDeleteSellOrders.value) return
 
   try {
     await sellOrderService.delete(workspaceId, so.id)
     sellOrders.value = sellOrders.value.filter((s) => s.id !== so.id)
     totalItems.value = Math.max(0, totalItems.value - 1)
     showToast("Sell order deleted successfully", "success")
-    
+
     if (sellOrders.value.length === 0 && currentPage.value > 1) {
       prevPage()
     }
@@ -466,12 +502,18 @@ const deleteSO = async (so: SellOrder) => {
 }
 
 const onSOCreated = (so: SellOrder) => {
+  if (!canUpdateSellOrders.value || !canReadSellOrders.value) return
   sellOrders.value.unshift(so)
   totalItems.value++
   navigateToSO(so.id)
 }
 
 onMounted(async () => {
+  if (!canReadSellOrders.value) {
+    isLoading.value = false
+    return
+  }
+
   isLoading.value = true
   try {
     await fetchSellOrders()

@@ -1,4 +1,4 @@
-<!-- src/views/bins/BinsView.vue -->
+
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
     <!-- Header Section -->
@@ -12,7 +12,7 @@
         </p>
       </div>
 
-      <div v-if="!isReadOnly" class="flex items-center shrink-0">
+      <div v-if="canUpdateBins" class="flex items-center shrink-0">
         <button
           type="button"
           @click="isCreateModalOpen = true"
@@ -29,7 +29,7 @@
     <BaseTable
       :items="bins"
       :is-loading="isTableLoading"
-      :is-read-only="isReadOnly"
+      :is-read-only="!canUpdateBins"
       v-model:search-query="searchQuery"
       :is-searching="isSearching"
       search-placeholder="Search code, zone and item..."
@@ -37,7 +37,7 @@
       :total-pages="totalPages"
       :total-items="totalItems"
       :items-per-page="itemsPerPage"
-      :column-span="isReadOnly ? 4 : 5"
+      :column-span="canDeleteBins ? 5 : 4"
       empty-title="No bins found"
       empty-description="Get started by adding your first warehouse bin location."
       create-button-text="Add First Bin"
@@ -90,7 +90,7 @@
 
             <!-- Actions -->
             <div
-              v-if="!isReadOnly && (bin.quantity_on_hand ?? 0) === 0"
+              v-if="canDeleteBins && (bin.quantity_on_hand ?? 0) === 0"
               class="shrink-0"
               @click.stop
             >
@@ -121,7 +121,7 @@
           Qty On Hand
         </th>
         <th
-          v-if="!isReadOnly"
+          v-if="canDeleteBins"
           class="w-[15%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right"
         >
           Actions
@@ -138,13 +138,13 @@
           <!-- Date Created -->
           <td :class="[dateColumnClass, 'px-6 py-4 relative']">
             <div class="absolute left-0 top-0 bottom-0 w-1 bg-brand-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-              <div class="flex flex-col">
-                <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {{ formatDateTime(bin.created_at).date }}
-                </span>
-                <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">
-                  {{ formatDateTime(bin.created_at).time }}
-                </span>
+            <div class="flex flex-col">
+              <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
+                {{ formatDateTime(bin.created_at).date }}
+              </span>
+              <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">
+                {{ formatDateTime(bin.created_at).time }}
+              </span>
             </div>
           </td>
 
@@ -183,7 +183,7 @@
           </td>
 
           <!-- Actions -->
-          <td v-if="!isReadOnly" class="px-6 py-4 text-right">
+          <td v-if="canDeleteBins" class="px-6 py-4 text-right">
             <div class="flex items-center justify-end" @click.stop>
               <AsyncButton
                 v-if="(bin.quantity_on_hand ?? 0) === 0"
@@ -201,7 +201,7 @@
 
     <!-- Create Bin Modal -->
     <BinCreateModal
-      v-if="!isReadOnly"
+      v-if="canUpdateBins"
       :is-open="isCreateModalOpen"
       :workspace-id="workspaceId"
       @close="isCreateModalOpen = false"
@@ -223,15 +223,24 @@ import { useConfirm } from "@/composables/useConfirm"
 import { useToast } from "@/composables/useToast"
 import { useSearch } from "@/composables/useSearch"
 
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { binService } from "../services/bin.service"
 import type { Bin } from "../types/bin.types"
 import { formatDateTime } from "@/utils/dateFormatter"
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const workspaceId = route.params.workspaceId as string
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+
+const canUpdateBins = computed(() =>
+  authStore.canUpdateModule("bins")
+)
+
+const canDeleteBins = computed(() =>
+  authStore.canDeleteModule("bins")
+)
 
 const { confirm } = useConfirm()
 const { showToast } = useToast()
@@ -249,12 +258,14 @@ const totalPages = computed(() =>
 )
 
 const codeColumnClass = computed(() =>
-  isReadOnly.value ? "w-[30%]" : "w-[25%]"
+  canDeleteBins.value ? "w-[25%]" : "w-[30%]"
 )
+
 const zoneColumnClass = computed(() => "w-[25%]")
 const quantityColumnClass = "w-[15%]"
+
 const dateColumnClass = computed(() =>
-  isReadOnly.value ? "w-[30%]" : "w-[20%]"
+  canDeleteBins.value ? "w-[20%]" : "w-[30%]"
 )
 
 const fetchBins = async (searchVal = searchQuery.value) => {

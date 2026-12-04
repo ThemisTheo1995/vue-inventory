@@ -1,6 +1,12 @@
+
 import { apiFetch } from '@/utils/apiFetch'
 import { useAuthStore } from './auth.store'
 import type { PricingPlan } from '../types'
+import type {
+  InvitationStatus,
+  ModulePermission,
+  Role,
+} from '@/features/settings/types'
 
 export interface RegisterPayload {
   user: {
@@ -29,8 +35,9 @@ export interface AuthUser {
   first_name: string
   last_name: string
   workspace_id: string
-  role: string
-  status: string
+  role: Role
+  status: InvitationStatus
+  permissions: ModulePermission[]
 }
 
 export interface AuthResponse {

@@ -46,3 +46,19 @@ export interface PaginatedItems {
   pages?: number;
   filters?: TableFilter[];
 }
+
+
+export interface BulkUploadRowError {
+  row: number
+  error: string
+}
+
+export interface BulkUploadEvent {
+  type: 'batch' | 'complete' | 'error'
+  created?: number
+  skipped?: number
+  failed?: number
+  processed?: number
+  errors?: BulkUploadRowError[]
+  message?: string
+}

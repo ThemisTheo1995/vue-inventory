@@ -1,7 +1,8 @@
+
 <!-- src/features/dashboard/views/Dashboard.vue -->
 <template>
   <div class="space-y-6 lg:space-y-8 pb-20 relative min-h-full max-w-[1600px] mx-auto">
-    
+
     <DashboardHeader :is-loading="isLoading" />
 
     <!-- Error State -->
@@ -20,7 +21,7 @@
       <div class="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin"></div>
     </div>
 
-    <template v-else-if="!error && dashboardData">
+    <template v-else-if="!error && dashboardData && canReadDashboard">
       <DashboardKpis :kpis="dashboardData.kpis" />
 
       <DashboardRevenueChart :chart-data="dashboardData.revenue_chart" />
@@ -29,8 +30,8 @@
 
       <section class="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div class="xl:col-span-2 space-y-6">
-          <DashboardRecentSellOrders 
-            :orders="mappedSellOrders" 
+          <DashboardRecentSellOrders
+            :orders="mappedSellOrders"
             :workspace-id="workspaceId"
             :has-more-records="(dashboardData.recent_sell_orders?.length ?? 0) > MAX_DISPLAY_RECORDS"
           />
@@ -59,10 +60,17 @@ import DashboardPurchaseOrders from '../components/DashboardPurchaseOrders.vue'
 
 import { dashboardService } from '../services/dashboard.service'
 import type { DashboardResponse } from '../types/dashboard.types'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 
 const route = useRoute()
 const workspaceId = route.params.workspaceId as string
 const MAX_DISPLAY_RECORDS = 50
+
+const authStore = useAuthStore()
+
+const canReadDashboard = computed(() =>
+  authStore.canReadModule('dashboard')
+)
 
 const dashboardData = ref<DashboardResponse | null>(null)
 const isLoading = ref(true)
@@ -73,8 +81,16 @@ const mappedPurchaseOrders = computed(() => (dashboardData.value?.incoming_purch
 const mappedLowStock = computed(() => (dashboardData.value?.low_stock_alerts || []).slice(0, MAX_DISPLAY_RECORDS))
 
 const fetchDashboardInfo = async () => {
+  if (!canReadDashboard.value) {
+    dashboardData.value = null
+    error.value = null
+    isLoading.value = false
+    return
+  }
+
   error.value = null
   isLoading.value = true
+
   try {
     dashboardData.value = await dashboardService.get(workspaceId)
   } catch (err) {

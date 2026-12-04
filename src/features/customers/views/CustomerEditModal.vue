@@ -1,7 +1,8 @@
+
 <!-- src/views/customers/CustomerEditModal.vue -->
 <template>
   <BaseModal
-    :is-open="isOpen"
+    :is-open="isOpen && canUpdateCustomers"
     title="Edit Customer"
     description="Update client profile details"
     @close="$emit('close')"
@@ -114,11 +115,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Edit2 } from "lucide-vue-next"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
 
 import BaseModal from "@/components/ui/BaseModal.vue"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { customerService } from "../services/customer.service"
 import { useToast } from "@/composables/useToast"
 
@@ -134,6 +136,12 @@ const emit = defineEmits<{
   (e: "close"): void
   (e: "updated", customer: Customer): void
 }>()
+
+const authStore = useAuthStore()
+
+const canUpdateCustomers = computed(() =>
+  authStore.canUpdateModule("customers")
+)
 
 const { showToast } = useToast()
 
@@ -157,6 +165,8 @@ watch(
 )
 
 const handleSubmit = async () => {
+  if (!canUpdateCustomers.value) return
+
   const formEl = document.getElementById("edit-customer-form") as HTMLFormElement
   if (formEl && !formEl.checkValidity()) {
     formEl.reportValidity()
@@ -181,14 +191,14 @@ const handleSubmit = async () => {
     emit("updated", updatedCustomer)
     emit("close")
   } catch (error: any) {
-    const errorMessage = 
-        error.response?.data?.detail || 
-        error.message || 
-        "An unexpected error occurred"
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "An unexpected error occurred"
 
-    const displayMessage = Array.isArray(errorMessage) 
-        ? errorMessage[0].msg 
-        : errorMessage
+    const displayMessage = Array.isArray(errorMessage)
+      ? errorMessage[0].msg
+      : errorMessage
 
     showToast(displayMessage, "error")
   }

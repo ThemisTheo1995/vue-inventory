@@ -1,7 +1,7 @@
-<!-- src/views/suppliers/SupplierDetailView.vue -->
+
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
-    
+
     <!-- Breadcrumb Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-4 min-w-0">
@@ -35,12 +35,12 @@
       </div>
 
       <!-- Supplier Data View -->
-      <template v-else-if="supplier">
-        
+      <template v-else-if="canReadSuppliers && supplier">
+
         <!-- Header Profile Card -->
         <BaseCard class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
           <div class="flex items-center gap-4 sm:gap-5 min-w-0 flex-1 w-full sm:w-auto">
-            <!-- Indigo rounded-full supplier avatar -->
+            <!-- Supplier Avatar -->
             <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shadow-sm border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold text-2xl uppercase shrink-0">
               {{ supplier.name.charAt(0) }}
             </div>
@@ -49,9 +49,9 @@
                 {{ supplier.name }}
               </h2>
               <div class="flex items-center gap-2 mt-1.5 min-w-0">
-                <a 
-                  v-if="supplier.email" 
-                  :href="'mailto:' + supplier.email" 
+                <a
+                  v-if="supplier.email"
+                  :href="'mailto:' + supplier.email"
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 shadow-sm hover:text-brand-600 dark:hover:text-brand-400 hover:border-brand-200 dark:hover:border-brand-500/30 transition-colors max-w-full break-all whitespace-normal"
                   :title="supplier.email"
                 >
@@ -67,11 +67,11 @@
 
           <!-- Actions (Edit button) -->
           <div
-            v-if="!isReadOnly"
+            v-if="canUpdateSuppliers"
             class="flex items-center gap-3 w-full sm:w-auto shrink-0"
           >
             <button
-              @click="isEditModalOpen = true"
+              @click="openEditModal"
               class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-sm overflow-hidden shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 active:scale-95 transition-all duration-200 cursor-pointer"
             >
               <Edit2 class="w-4 h-4" />
@@ -82,14 +82,14 @@
 
         <!-- Dynamic Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
+
           <!-- Column 1: Details Sidebar -->
           <div class="lg:col-span-1 flex flex-col space-y-6">
             <BaseCard class="flex-1 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
               <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-6">
                 Supplier Details
               </h3>
-              
+
               <div class="space-y-5">
                 <!-- Supplier ID -->
                 <div>
@@ -142,11 +142,20 @@
 
         </div>
       </template>
+
+      <div
+        v-else-if="!isLoading && !canReadSuppliers"
+        class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 p-8 text-center"
+      >
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">
+          You do not have permission to view this supplier.
+        </p>
+      </div>
     </div>
 
     <!-- Edit Modal Integration -->
     <SupplierEditModal
-      v-if="supplier && !isReadOnly"
+      v-if="supplier && canUpdateSuppliers"
       :is-open="isEditModalOpen"
       :workspace-id="workspaceId"
       :supplier="supplier"
@@ -157,30 +166,39 @@
 </template>
 
 <script setup lang="ts">
-// 1. Vue Core
 import { computed, ref, onMounted } from 'vue'
 
-// 2. Vue Router
+// Vue Router
 import { useRoute, useRouter } from 'vue-router'
 
-// 3. Icons (Alphabetized)
+// Icons
 import { ArrowLeft, Calendar, Check, Copy, Edit2, Mail, Truck } from 'lucide-vue-next'
 
-// 4. Types & Services
+// Types & Services
 import type { Supplier } from '../types/supplier.types'
 import { supplierService } from '../services/supplier.service'
 
-// 5. Components
+// Components
 import BaseCard from '@/components/ui/BaseCard.vue'
 import AsyncButton from '@/components/layout/AsyncButton.vue'
 import SupplierEditModal from './SupplierEditModal.vue'
 import { formatDate } from '@/utils/dateFormatter'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 
 const route = useRoute()
 const router = useRouter()
 const workspaceId = route.params.workspaceId as string
 const supplierId = route.params.id as string
-const isReadOnly = computed(() => localStorage.getItem('role') === 'read_only')
+
+const authStore = useAuthStore()
+
+const canReadSuppliers = computed(() =>
+  authStore.canReadModule('suppliers')
+)
+
+const canUpdateSuppliers = computed(() =>
+  authStore.canUpdateModule('suppliers')
+)
 
 const supplier = ref<Supplier | null>(null)
 const isLoading = ref(true)
@@ -188,6 +206,12 @@ const copiedId = ref(false)
 const isEditModalOpen = ref(false)
 
 const fetchSupplier = async () => {
+  if (!canReadSuppliers.value) {
+    supplier.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     supplier.value = await supplierService.getOne(workspaceId, supplierId)
@@ -199,11 +223,20 @@ const fetchSupplier = async () => {
   }
 }
 
+const openEditModal = () => {
+  if (!canUpdateSuppliers.value || !supplier.value) return
+  isEditModalOpen.value = true
+}
+
 const copyIdToClipboard = async (text: string) => {
+  if (!canReadSuppliers.value) return
+
   try {
     await navigator.clipboard.writeText(text)
     copiedId.value = true
-    setTimeout(() => { copiedId.value = false }, 2000)
+    setTimeout(() => {
+      copiedId.value = false
+    }, 2000)
   } catch (err) {
     console.error('Failed to copy ID:', err)
     throw err
@@ -211,7 +244,7 @@ const copyIdToClipboard = async (text: string) => {
 }
 
 const onSupplierUpdated = (updatedData: Supplier) => {
-  if (isReadOnly.value) return
+  if (!canUpdateSuppliers.value) return
   supplier.value = updatedData
 }
 

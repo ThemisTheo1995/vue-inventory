@@ -1,4 +1,5 @@
 
+<!-- src/features/inventory/views/InventoryView.vue -->
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -11,7 +12,7 @@
         </p>
       </div>
 
-      <div v-if="!isReadOnly" class="flex items-center shrink-0">
+      <div v-if="canUpdateInventory" class="flex items-center shrink-0">
         <button
           @click="openAdjustModal()"
           class="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm overflow-hidden shadow-md hover:shadow-lg hover:shadow-brand-500/20 active:scale-95 transition-all duration-200 cursor-pointer"
@@ -30,7 +31,7 @@
       :items="balances"
       :is-loading="isTableLoading"
       :is-searching="isSearching"
-      :is-read-only="isReadOnly"
+      :is-read-only="!canUpdateInventory"
       :current-page="currentPage"
       :total-items="totalBalances"
       :items-per-page="itemsPerPage"
@@ -40,11 +41,11 @@
       empty-title="No inventory tracked"
       :empty-description="isDeletedView
         ? 'There are no deleted inventory records.'
-        : isReadOnly
+        : !canUpdateInventory
           ? 'There are currently no inventory balances in this workspace.'
           : 'Stock balances will appear here when items are received or adjusted.'"
       create-button-text="Make Manual Adjustment"
-      :column-span="isReadOnly ? 4 : 5"
+      :column-span="hasInventoryActions ? 5 : 4"
       @create="openAdjustModal()"
       @prev-page="prevPage"
       @next-page="nextPage"
@@ -119,9 +120,13 @@
               </div>
             </div>
 
-            <div v-if="!isReadOnly" class="flex items-center gap-1" @click.stop>
+            <div
+              v-if="hasInventoryActions"
+              class="flex items-center gap-1"
+              @click.stop
+            >
               <AsyncButton
-                v-if="balance.is_deleted"
+                v-if="canDeleteInventory && balance.is_deleted"
                 :action="() => updateInventoryStatus(balance.id, false)"
                 v-tooltip="'Reinstate Inventory'"
                 class="!p-2 -mt-2 -mr-2 !bg-transparent !min-w-0 !border-none text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-full hover:!bg-emerald-50 dark:hover:!bg-emerald-400/10 transition-colors"
@@ -130,7 +135,7 @@
               </AsyncButton>
 
               <AsyncButton
-                v-else-if="balance.quantity_on_hand === 0"
+                v-else-if="canDeleteInventory && balance.quantity_on_hand === 0"
                 :action="() => updateInventoryStatus(balance.id, true)"
                 v-tooltip="'Delete Inventory'"
                 class="!p-2 -mt-2 -mr-2 !bg-transparent !min-w-0 !border-none text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-full hover:!bg-red-50 dark:hover:!bg-red-400/10 transition-colors"
@@ -139,7 +144,7 @@
               </AsyncButton>
 
               <AsyncButton
-                v-if="!balance.is_deleted"
+                v-if="canUpdateInventory && !balance.is_deleted"
                 :action="() => openAdjustModal(balance.item_id, balance.bin_id, balance.item?.title, balance.item?.sku, balance.bin?.code)"
                 v-tooltip="'Adjust stock for this item'"
                 class="!p-2 -mt-2 -mr-2 !bg-transparent !min-w-0 !border-none text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 rounded-full hover:!bg-brand-50 dark:hover:!bg-brand-400/10 transition-colors"
@@ -178,7 +183,10 @@
             <Info class="w-3 h-3 text-slate-300 dark:text-slate-600 cursor-help" v-tooltip="'Total physical inventory in this bin'" />
           </div>
         </th>
-        <th v-if="!isReadOnly" class="w-[15%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right">
+        <th
+          v-if="hasInventoryActions"
+          class="w-[15%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right"
+        >
           Actions
         </th>
       </template>
@@ -260,10 +268,10 @@
             </span>
           </td>
 
-          <td v-if="!isReadOnly" class="px-6 py-4 text-right">
+          <td v-if="hasInventoryActions" class="px-6 py-4 text-right">
             <div class="flex items-center justify-end gap-1" @click.stop>
               <AsyncButton
-                v-if="balance.is_deleted"
+                v-if="canDeleteInventory && balance.is_deleted"
                 :action="() => updateInventoryStatus(balance.id, false)"
                 v-tooltip="'Reinstate Inventory'"
                 class="!p-2 !bg-transparent !min-w-0 !border-none text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:!bg-emerald-50 dark:hover:!bg-emerald-400/10 rounded-lg transition-all transform active:scale-95"
@@ -272,7 +280,7 @@
               </AsyncButton>
 
               <AsyncButton
-                v-else-if="balance.quantity_on_hand === 0"
+                v-else-if="canDeleteInventory && balance.quantity_on_hand === 0"
                 :action="() => updateInventoryStatus(balance.id, true)"
                 v-tooltip="'Delete Inventory'"
                 class="!p-2 !bg-transparent !min-w-0 !border-none text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:!bg-red-50 dark:hover:!bg-red-400/10 rounded-lg transition-all transform active:scale-95"
@@ -281,7 +289,7 @@
               </AsyncButton>
 
               <AsyncButton
-                v-if="!balance.is_deleted"
+                v-if="canUpdateInventory && !balance.is_deleted"
                 :action="() => openAdjustModal(balance.item_id, balance.bin_id, balance.item?.title, balance.item?.sku, balance.bin?.code)"
                 v-tooltip="'Adjust Stock'"
                 class="!p-2 !bg-transparent !min-w-0 !border-none text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:!bg-brand-50 dark:hover:!bg-brand-400/10 rounded-lg transition-all transform active:scale-95"
@@ -295,7 +303,7 @@
     </BaseTable>
 
     <StockAdjustModal
-      v-if="!isReadOnly"
+      v-if="canUpdateInventory"
       :is-open="isAdjustModalOpen"
       :workspace-id="workspaceId"
       :preselected-item-id="selectedItemId"
@@ -324,6 +332,7 @@ import {
 
 import { useToast } from "@/composables/useToast"
 import { useConfirm } from "@/composables/useConfirm"
+import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
@@ -339,7 +348,24 @@ import { formatDateTime } from "@/utils/dateFormatter"
 const route = useRoute()
 const router = useRouter()
 const workspaceId = route.params.workspaceId as string
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+
+const authStore = useAuthStore()
+
+const canReadInventory = computed(() =>
+  authStore.canReadModule("inventory")
+)
+
+const canUpdateInventory = computed(() =>
+  authStore.canUpdateModule("inventory")
+)
+
+const canDeleteInventory = computed(() =>
+  authStore.canDeleteModule("inventory")
+)
+
+const hasInventoryActions = computed(() =>
+  canUpdateInventory.value || canDeleteInventory.value
+)
 
 const { confirm } = useConfirm()
 const { showToast } = useToast()
@@ -398,6 +424,13 @@ watch(searchQuery, () => {
 })
 
 const fetchBalances = async () => {
+  if (!canReadInventory.value) {
+    balances.value = []
+    totalBalances.value = 0
+    isLoading.value = false
+    return
+  }
+
   if (!isSearching.value) isLoading.value = true
 
   try {
@@ -438,6 +471,8 @@ const updateInventoryStatus = async (
   inventoryId: string,
   isDeleted: boolean
 ) => {
+  if (!canDeleteInventory.value) return
+
   const confirmed = await confirm({
     title: isDeleted ? "Delete Inventory" : "Reinstate Inventory",
     message: isDeleted
@@ -506,6 +541,8 @@ const openAdjustModal = (
   itemSku?: string | null,
   binCode?: string | null
 ) => {
+  if (!canUpdateInventory.value) return
+
   selectedItemId.value = itemId || null
   selectedBinId.value = binId || null
   selectedItemTitle.value = itemTitle || null
@@ -527,6 +564,8 @@ const closeAdjustModal = () => {
 }
 
 const onStockAdjusted = async () => {
+  if (!canUpdateInventory.value) return
+
   showToast("Stock adjustment recorded", "success")
   closeAdjustModal()
   await fetchBalances()

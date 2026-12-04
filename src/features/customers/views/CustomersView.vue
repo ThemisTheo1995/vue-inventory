@@ -1,3 +1,4 @@
+
 <template>
   <div class="space-y-6 pb-6 lg:pb-10 max-w-full mx-auto">
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -10,7 +11,7 @@
         </p>
       </div>
 
-      <div v-if="!isReadOnly" class="flex items-center shrink-0">
+      <div v-if="canUpdateCustomers" class="flex items-center shrink-0">
         <button
           @click="isCreateModalOpen = true"
           class="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-bold text-sm overflow-hidden shadow-md hover:shadow-lg hover:shadow-slate-900/20 dark:hover:shadow-white/20 active:scale-95 transition-all duration-200"
@@ -25,7 +26,7 @@
     <BaseTable
       :items="customers"
       :is-loading="isTableLoading"
-      :is-read-only="isReadOnly"
+      :is-read-only="!canUpdateCustomers"
       v-model:search-query="searchQuery"
       :is-searching="isSearching"
       search-placeholder="Search customers by name or email..."
@@ -33,7 +34,7 @@
       :total-pages="totalPages"
       :total-items="totalItems"
       :items-per-page="itemsPerPage"
-      :column-span="isReadOnly ? 3 : 4"
+      :column-span="canDeleteCustomers ? 4 : 3"
       empty-title="No customers found"
       empty-description="Get started by adding your first client to the directory."
       create-button-text="Add First Customer"
@@ -77,7 +78,7 @@
               </p>
             </div>
 
-            <div v-if="!isReadOnly" class="shrink-0">
+            <div v-if="canDeleteCustomers" class="shrink-0">
               <AsyncButton
                 :action="() => deleteCustomer(customer)"
                 @click.stop
@@ -101,7 +102,10 @@
         <th :class="[emailColumnClass, 'px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500']">
           Email
         </th>
-        <th v-if="!isReadOnly" class="w-[10%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right">
+        <th
+          v-if="canDeleteCustomers"
+          class="w-[10%] px-6 py-4 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 text-right"
+        >
           Actions
         </th>
       </template>
@@ -150,7 +154,7 @@
             </div>
           </td>
 
-          <td v-if="!isReadOnly" class="px-6 py-4 text-right">
+          <td v-if="canDeleteCustomers" class="px-6 py-4 text-right">
             <div class="flex items-center justify-end" @click.stop>
               <AsyncButton
                 :action="() => deleteCustomer(customer)"
@@ -166,7 +170,7 @@
     </BaseTable>
 
     <CustomerCreateModal
-      v-if="!isReadOnly"
+      v-if="canUpdateCustomers"
       :is-open="isCreateModalOpen"
       :workspace-id="workspaceId"
       @close="isCreateModalOpen = false"
@@ -189,14 +193,24 @@ import { useSearch } from "@/composables/useSearch"
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import CustomerCreateModal from "./CustomerCreateModal.vue"
 
+import { useAuthStore } from "@/features/auth/services/auth.store"
 import { customerService } from "../services/customer.service"
 import type { Customer } from "../types/customer.types"
 import { formatDateTime } from "@/utils/dateFormatter"
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+
 const workspaceId = route.params.workspaceId as string
-const isReadOnly = computed(() => localStorage.getItem("role") === "read_only")
+
+const canUpdateCustomers = computed(() =>
+  authStore.canUpdateModule("customers")
+)
+
+const canDeleteCustomers = computed(() =>
+  authStore.canDeleteModule("customers")
+)
 
 const { confirm } = useConfirm()
 const { showToast } = useToast()
@@ -209,14 +223,25 @@ const currentPage = ref(1)
 const itemsPerPage = ref(20)
 const totalItems = ref(0)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / itemsPerPage.value)))
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(totalItems.value / itemsPerPage.value))
+)
 
-const customerColumnClass = computed(() => isReadOnly.value ? "w-[30%]" : "w-[30%]")
-const emailColumnClass = computed(() => isReadOnly.value ? "w-[50%]" : "w-[40%]")
+const customerColumnClass = "w-[30%]"
+
+const emailColumnClass = computed(() =>
+  canDeleteCustomers.value ? "w-[40%]" : "w-[50%]"
+)
 
 const fetchCustomers = async (searchVal = searchQuery.value) => {
   try {
-    const data = await customerService.getAll(workspaceId, searchVal, currentPage.value, itemsPerPage.value)
+    const data = await customerService.getAll(
+      workspaceId,
+      searchVal,
+      currentPage.value,
+      itemsPerPage.value
+    )
+
     customers.value = data.items || []
     totalItems.value = data.total || 0
   } catch (err: any) {
@@ -243,18 +268,28 @@ const isTableLoading = computed(() => isLoading.value || isSearching.value)
 
 const nextPage = async () => {
   if (currentPage.value >= totalPages.value) return
+
   currentPage.value++
   isLoading.value = true
-  await fetchCustomers()
-  isLoading.value = false
+
+  try {
+    await fetchCustomers()
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const prevPage = async () => {
   if (currentPage.value <= 1) return
+
   currentPage.value--
   isLoading.value = true
-  await fetchCustomers()
-  isLoading.value = false
+
+  try {
+    await fetchCustomers()
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const navigateToCustomer = (id: string) => {
@@ -262,6 +297,8 @@ const navigateToCustomer = (id: string) => {
 }
 
 const deleteCustomer = async (customer: Customer) => {
+  if (!canDeleteCustomers.value) return
+
   const confirmed = await confirm({
     title: "Archive Customer",
     message: `Are you sure you want to archive ${customer.first_name} ${customer.last_name ?? ""}?`,
@@ -274,12 +311,14 @@ const deleteCustomer = async (customer: Customer) => {
 
   try {
     await customerService.delete(workspaceId, customer.id)
+
     customers.value = customers.value.filter((c) => c.id !== customer.id)
     totalItems.value = Math.max(0, totalItems.value - 1)
+
     showToast("Customer archived successfully", "success")
 
     if (customers.value.length === 0 && currentPage.value > 1) {
-      prevPage()
+      await prevPage()
     }
   } catch (error) {
     console.error(error)
@@ -295,6 +334,7 @@ const onCustomerCreated = (customer: Customer) => {
 
 onMounted(async () => {
   isLoading.value = true
+
   try {
     await fetchCustomers()
   } finally {
