@@ -186,7 +186,7 @@ import {
   Boxes, 
   ArrowLeftRight 
 } from 'lucide-vue-next'
-import { searchService } from '../service/search.service'
+import { searchService } from '../services/search.service'
 import type { SearchResult, EntityType } from '../types/search.types'
 
 const router = useRouter()

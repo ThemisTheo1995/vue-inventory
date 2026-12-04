@@ -1,5 +1,5 @@
 
-<!-- src/views/customers/CustomerEditModal.vue -->
+<!-- src/features/customers/components/CustomerEditModal.vue -->
 <template>
   <BaseModal
     :is-open="isOpen && canUpdateCustomers"

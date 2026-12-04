@@ -1,4 +1,4 @@
-// src/features/search/services/searchService.ts
+// src/features/search/services/search.service.ts
 import { apiFetch } from '@/utils/apiFetch'
 import type { SearchResult } from '../types/search.types'
 

@@ -1,26 +1,27 @@
 
-<!-- src/features/views/items/ItemCreateModal.vue -->
+<!-- src/features/items/components/ItemEditModal.vue -->
 <template>
   <BaseModal
     :is-open="isOpen && canUpdateItems"
-    title="Add New Item"
-    description="Add a new product to your workspace catalog"
+    title="Edit Item"
+    description="Update product catalog details"
     @close="handleClose"
   >
     <template #icon>
-      <Package class="w-4 h-4" />
+      <Edit2 class="w-4 h-4" />
     </template>
 
     <form
-      id="create-item-form"
+      id="edit-item-form"
       class="space-y-5"
       @submit.prevent
     >
-      <!-- Title -->
+      <!-- Item Title (Full Width) -->
       <div class="space-y-2">
         <label class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           Item Title <span class="text-red-500">*</span>
         </label>
+
         <input
           v-model="form.title"
           required
@@ -36,7 +37,6 @@
                  focus:ring-2
                  focus:ring-brand-500/20
                  focus:border-brand-500"
-          placeholder="Wireless Noise-Cancelling Headphones"
         />
       </div>
 
@@ -47,6 +47,7 @@
           <label class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             SKU / Part Number <span class="text-red-500">*</span>
           </label>
+
           <input
             v-model="form.sku"
             required
@@ -62,19 +63,20 @@
                    focus:ring-2
                    focus:ring-brand-500/20
                    focus:border-brand-500"
-            placeholder="ELEC-WHP-001"
           />
         </div>
 
-        <!-- Base Price -->
+        <!-- Base Price (Managed via custom formatter) -->
         <div class="space-y-2">
           <label class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Base Price
           </label>
+
           <div class="relative">
             <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 font-bold text-sm select-none">
               {{ CURRENCY_SYMBOL }}
             </span>
+
             <input
               v-model="displayPrice"
               @input="onPriceInput"
@@ -112,7 +114,7 @@
         </button>
 
         <AsyncButton
-          :action="submitItem"
+          :action="handleSubmit"
           :disabled="!canUpdateItems"
           class="flex-1 rounded-xl bg-slate-900 dark:bg-white
                  text-white dark:text-slate-900
@@ -121,7 +123,7 @@
                  hover:opacity-90
                  transition cursor-pointer"
         >
-          Save Item
+          Save Changes
         </AsyncButton>
       </div>
     </template>
@@ -130,24 +132,26 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
-import { Package } from "lucide-vue-next"
+import { Edit2 } from "lucide-vue-next"
 
 import BaseModal from "@/components/ui/BaseModal.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
 import { itemService } from "../services/item.service"
-import type { ItemCreate } from "../types/item.types"
 import { useToast } from "@/composables/useToast"
 import { priceFormatter } from "@/utils/priceFormatter"
 import { useAuthStore } from "@/features/auth/services/auth.store"
 
+import type { Item } from "../types/item.types"
+
 const props = defineProps<{
   isOpen: boolean
   workspaceId: string
+  item: Item
 }>()
 
 const emit = defineEmits<{
   (e: "close"): void
-  (e: "created", item: any): void
+  (e: "updated", item: Item): void
 }>()
 
 const authStore = useAuthStore()
@@ -161,32 +165,36 @@ const { showToast } = useToast()
 // Configured local currency constant
 const CURRENCY_SYMBOL = "£"
 
-// Tracks the typed-decimal formatted price shown in UI
+// Holds standard decimal representation string for UI input edits
 const displayPrice = ref<string>("")
 
-const form = ref<ItemCreate>({
+const form = ref({
   title: "",
-  sku: "",
-  base_price: null
+  sku: ""
 })
 
-// Reset on open
+// Watch modal state to seed edit values on open
 watch(
   () => props.isOpen,
   (open) => {
-    if (open && canUpdateItems.value) {
+    if (open && canUpdateItems.value && props.item) {
       form.value = {
-        title: "",
-        sku: "",
-        base_price: null
+        title: props.item.title,
+        sku: props.item.sku
       }
-      displayPrice.value = ""
+
+      // Safe initialization conversion: Cents integer to decimal input string
+      if (props.item.base_price !== null && props.item.base_price !== undefined) {
+        displayPrice.value = (props.item.base_price / 100).toFixed(2)
+      } else {
+        displayPrice.value = ""
+      }
     }
   }
 )
 
 /**
- * Direct input listener to intercept changes on our classified price target
+ * Handle real-time digit shifting formatting targeting the custom class
  */
 const onPriceInput = (event: Event) => {
   if (!canUpdateItems.value) return
@@ -199,7 +207,7 @@ const handleClose = () => {
   emit("close")
 }
 
-const submitItem = async () => {
+const handleSubmit = async () => {
   if (!canUpdateItems.value) return
 
   const trimmedTitle = form.value.title.trim()
@@ -215,20 +223,24 @@ const submitItem = async () => {
     throw new Error("SKU is required")
   }
 
-  // Safely translate UI decimal text into backend integer cents (or null)
   const basePriceInCents = priceFormatter.toCents(displayPrice.value)
 
-  const payload: ItemCreate = {
-    title: trimmedTitle,
-    sku: trimmedSku,
-    base_price: basePriceInCents
-  }
-
   try {
-    const newItem = await itemService.create(props.workspaceId, payload)
+    const payload = {
+      title: trimmedTitle,
+      sku: trimmedSku,
+      base_price: basePriceInCents
+    }
 
-    showToast("Item created successfully", "success")
-    emit("created", newItem)
+    const updatedItem = await itemService.update(
+      props.workspaceId,
+      props.item.id,
+      payload
+    )
+
+    showToast("Item updated successfully", "success")
+
+    emit("updated", updatedItem)
     emit("close")
   } catch (error: any) {
     const errorMessage =

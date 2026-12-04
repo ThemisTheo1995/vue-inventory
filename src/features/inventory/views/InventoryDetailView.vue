@@ -285,7 +285,7 @@ import { binService } from '@/features/bins/services/bin.service'
 
 import BaseCard from '@/components/ui/BaseCard.vue'
 import LoadMoreListCard from '@/components/ui/BaseLoadMoreCard.vue'
-import StockAdjustModal from './StockAdjustModal.vue'
+import StockAdjustModal from '../components/StockAdjustModal.vue'
 import InventoryTransferModal from '@/features/inventory/components/InventoryTransferModal.vue'
 import { useAuthStore } from '@/features/auth/services/auth.store'
 

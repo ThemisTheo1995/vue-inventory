@@ -250,7 +250,7 @@ import { inventoryService } from '../../inventory/services/inventory.service.ts'
 
 import BaseCard from '@/components/ui/BaseCard.vue'
 import LoadMoreListCard from '@/components/ui/BaseLoadMoreCard.vue'
-import ItemEditModal from './ItemEditModal.vue'
+import ItemEditModal from '../components/ItemEditModal.vue'
 import ItemBarcodeCard from '../components/ItemBarcodeCard.vue'
 import { formatDate } from '@/utils/dateFormatter'
 import { useAuthStore } from '@/features/auth/services/auth.store'

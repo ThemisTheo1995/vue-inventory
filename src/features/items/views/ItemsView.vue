@@ -296,7 +296,7 @@ import BaseTable from "@/components/ui/table/BaseTable.vue"
 import type { TableFilter } from "@/components/ui/table/types/filter.types"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
 
-import ItemCreateModal from "./ItemCreateModal.vue"
+import ItemCreateModal from "../components/ItemCreateModal.vue"
 import ItemAddMenu from "../components/ItemAddMenu.vue"
 import ItemBulkUploadModal from "../components/ItemBulkUploadModal.vue"
 

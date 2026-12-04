@@ -92,7 +92,7 @@ import { Pencil, Check } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/services/auth.store'
-import { userService } from '../services/user.services'
+import { userService } from '../services/user.service'
 import { authService } from '@/features/auth/services/auth.service'
 import type { User, UserUpdate } from '../types/user.types'
 import { useToast } from "@/composables/useToast"

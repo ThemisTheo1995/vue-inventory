@@ -340,7 +340,7 @@ import { useToast } from "@/composables/useToast"
 import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseCard from "@/components/ui/BaseCard.vue"
-import SellOrderEditModal from "./SellOrderEditModal.vue"
+import SellOrderEditModal from "../components/SellOrderEditModal.vue"
 import StatusTransitionModal from "../components/StatusTransitionModal.vue"
 
 import { sellOrderService } from "../services/sell_order.service"

@@ -331,7 +331,7 @@ import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseCard from "@/components/ui/BaseCard.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
-import PurchaseOrderEditModal from "./PurchaseOrderEditModal.vue"
+import PurchaseOrderEditModal from "../components/PurchaseOrderEditModal.vue"
 import { formatCurrency } from "@/utils/currencyFormatter.ts"
 
 import { purchaseOrderService } from "../services/purchase_order.service"

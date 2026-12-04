@@ -168,7 +168,7 @@ import type { Customer } from '../types/customer.types'
 import { customerService } from '../services/customer.service'
 
 import BaseCard from '@/components/ui/BaseCard.vue'
-import CustomerEditModal from './CustomerEditModal.vue'
+import CustomerEditModal from '../components/CustomerEditModal.vue'
 import { formatDate } from '@/utils/dateFormatter'
 import { useAuthStore } from '@/features/auth/services/auth.store'
 

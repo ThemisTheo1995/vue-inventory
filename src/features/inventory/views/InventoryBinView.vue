@@ -336,7 +336,7 @@ import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
-import StockAdjustModal from "./StockAdjustModal.vue"
+import StockAdjustModal from "../components/StockAdjustModal.vue"
 import type { TableFilter } from "@/components/ui/table/types/filter.types.ts"
 import { inventoryService } from "../services/inventory.service"
 import type {

@@ -261,7 +261,7 @@ import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
-import PurchaseOrderCreateModal from "./PurchaseOrderCreateModal.vue"
+import PurchaseOrderCreateModal from "../components/PurchaseOrderCreateModal.vue"
 
 import { purchaseOrderService } from "../services/purchase_order.service"
 import type { PurchaseOrder, PurchaseOrderStatus } from "../types/purchase_order.types"

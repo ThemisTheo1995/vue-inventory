@@ -217,7 +217,7 @@ import { Plus, Trash2, ShelvingUnit, MapPin } from "lucide-vue-next"
 
 import AsyncButton from "@/components/layout/AsyncButton.vue"
 import BaseTable from "@/components/ui/table/BaseTable.vue"
-import BinCreateModal from "./BinCreateModal.vue"
+import BinCreateModal from "../components/BinCreateModal.vue"
 
 import { useConfirm } from "@/composables/useConfirm"
 import { useToast } from "@/composables/useToast"

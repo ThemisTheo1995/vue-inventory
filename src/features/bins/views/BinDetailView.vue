@@ -202,7 +202,7 @@ import { binService } from '../services/bin.service'
 import { formatDate } from '@/utils/dateFormatter'
 
 import BaseCard from '@/components/ui/BaseCard.vue'
-import BinEditModal from './BinEditModal.vue'
+import BinEditModal from '../components/BinEditModal.vue'
 import LoadMoreListCard from '@/components/ui/BaseLoadMoreCard.vue'
 
 import { useAuthStore } from '@/features/auth/services/auth.store'

@@ -194,7 +194,7 @@ import { useAuthStore } from "@/features/auth/services/auth.store"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
-import SupplierCreateModal from "./SupplierCreateModal.vue"
+import SupplierCreateModal from "../components/SupplierCreateModal.vue"
 
 import { supplierService } from "../services/supplier.service"
 import type { Supplier } from "../types/supplier.types"

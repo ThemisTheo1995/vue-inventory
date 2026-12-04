@@ -191,7 +191,7 @@ import { useToast } from "@/composables/useToast"
 import { useSearch } from "@/composables/useSearch"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
-import CustomerCreateModal from "./CustomerCreateModal.vue"
+import CustomerCreateModal from "../components/CustomerCreateModal.vue"
 
 import { useAuthStore } from "@/features/auth/services/auth.store"
 import { customerService } from "../services/customer.service"

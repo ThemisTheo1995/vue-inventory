@@ -38,70 +38,56 @@
         </div>
 
         <!-- Searchable Combobox -->
-        <div v-else class="relative">
-          <!-- Selected Item Display -->
-          <div
-            v-if="selectedItem"
-            class="flex items-center justify-between w-full rounded-xl border border-brand-200 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/20 px-4 py-3"
+        <div v-else-if="selectedItem" class="flex items-center justify-between w-full rounded-xl border border-brand-200 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/20 px-4 py-3">
+          <div class="flex flex-col min-w-0">
+            <span class="text-sm font-bold text-slate-900 dark:text-white truncate">
+              {{ selectedItem.title }}
+            </span>
+            <span class="text-xs font-medium text-brand-700 dark:text-brand-400 truncate">
+              SKU: {{ selectedItem.sku || 'No SKU' }}
+            </span>
+          </div>
+          <button
+            type="button"
+            @click="clearSelection"
+            class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"
           >
-            <div class="flex flex-col min-w-0">
-              <span class="text-sm font-bold text-slate-900 dark:text-white truncate">
-                {{ selectedItem.title }}
-              </span>
-              <span class="text-xs font-medium text-brand-700 dark:text-brand-400 truncate">
-                SKU: {{ selectedItem.sku || 'No SKU' }}
-              </span>
-            </div>
-            <button
-              type="button"
-              @click="clearSelection"
-              class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg cursor-pointer"
-            >
-              <X class="w-4 h-4" />
-            </button>
-          </div>
-
-          <!-- Search Input -->
-          <div v-else class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <Loader2 v-if="isSearching" class="w-4 h-4 text-brand-500 animate-spin" />
-              <Search v-else class="w-4 h-4 text-slate-400" />
-            </div>
-
-            <input
-              v-model="searchQuery"
-              type="text"
-              @focus="showDropdown = true"
-              @blur="handleBlur"
-              placeholder="Search by name or SKU (3+ chars)..."
-              class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-3 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            />
-
-            <!-- Dropdown Menu -->
-            <div
-              v-show="showDropdown && (searchResults.length > 0 || isSearching || (searchQuery.length >= 3))"
-              class="dropdown-container absolute z-20 w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-60 transform-gpu overscroll-contain"
-            >
-              <div v-if="isSearching" class="p-4 text-center text-sm font-medium text-slate-500">Searching...</div>
-              <div v-else-if="searchResults.length === 0 && searchQuery.length >= 3" class="p-4 text-center text-sm font-medium text-slate-500">No results found.</div>
-              <ul v-else class="overflow-y-auto py-1">
-                <li
-                  v-for="item in searchResults"
-                  :key="item.id"
-                  @mousedown.prevent="selectItem(item)"
-                  class="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer flex flex-col border-b border-slate-100 dark:border-slate-700/50 last:border-0"
-                >
-                  <span class="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                    {{ item.title }}
-                  </span>
-                  <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                    SKU: {{ item.sku || 'N/A' }}
-                  </span>
-                </li>
-              </ul>
-            </div>
-          </div>
+            <X class="w-4 h-4" />
+          </button>
         </div>
+
+        <BaseAutocomplete
+          v-else-if="canReadItems"
+          v-model="itemSearchInput"
+          :search="searchItems"
+          :get-item-label="getItemLabel"
+          :fetch-on-focus="true"
+          :min-chars="0"
+          :debounce-ms="300"
+          placeholder="Search by name or SKU..."
+          input-class="rounded-xl py-3"
+          :clearable="true"
+          @select="selectItem"
+          @clear="clearSelection"
+          @search-error="handleItemSearchError"
+        >
+          <template #option="{ item }">
+            <span class="block truncate text-sm font-bold leading-tight text-slate-900 dark:text-white">
+              {{ item.title }}
+            </span>
+            <span class="mt-0.5 block truncate text-xs font-medium text-slate-500 dark:text-slate-400">
+              SKU: {{ item.sku || 'N/A' }}
+            </span>
+          </template>
+        </BaseAutocomplete>
+
+        <p
+          v-else
+          class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/10 dark:text-amber-300"
+        >
+          You need read access to items to choose an item.
+        </p>
+
       </div>
 
       <!-- 2. Bin Location Selection -->
@@ -129,12 +115,7 @@
         </div>
 
         <!-- Searchable Bin Combobox -->
-        <div v-else class="relative">
-          <!-- Selected Bin Display -->
-          <div
-            v-if="selectedBin"
-            class="flex items-center justify-between w-full rounded-xl border border-brand-200 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/20 px-4 py-3"
-          >
+        <div v-else-if="selectedBin" class="flex items-center justify-between w-full rounded-xl border border-brand-200 bg-brand-50/50 dark:border-brand-800 dark:bg-brand-900/20 px-4 py-3">
             <div class="flex items-center gap-2.5 min-w-0">
               <ShelvingUnit class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
               <div class="flex flex-col min-w-0">
@@ -153,50 +134,40 @@
             >
               <X class="w-4 h-4" />
             </button>
-          </div>
-
-          <!-- Search Input -->
-          <div v-else class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <Loader2 v-if="isBinSearching" class="w-4 h-4 text-brand-500 animate-spin" />
-              <Search v-else class="w-4 h-4 text-slate-400" />
-            </div>
-
-            <input
-              v-model="binSearchQuery"
-              type="text"
-              @focus="showBinDropdown = true"
-              @blur="handleBinBlur"
-              placeholder="Search by bin code or zone..."
-              class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-10 pr-4 py-3 text-sm font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-            />
-
-            <!-- Bin Dropdown Menu -->
-            <div
-              v-show="showBinDropdown && (binSearchResults.length > 0 || isBinSearching || binSearchQuery.length >= 0)"
-              class="bin-dropdown-container absolute z-20 w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-60 transform-gpu overscroll-contain"
-            >
-              <div v-if="isBinSearching" class="p-4 text-center text-sm font-medium text-slate-500">Searching bins...</div>
-              <div v-else-if="binSearchResults.length === 0" class="p-4 text-center text-sm font-medium text-slate-500">No bins found.</div>
-              <ul v-else class="overflow-y-auto py-1">
-                <li
-                  v-for="bin in binSearchResults"
-                  :key="bin.id"
-                  @mousedown.prevent="selectBin(bin)"
-                  class="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer flex flex-col border-b border-slate-100 dark:border-slate-700/50 last:border-0"
-                >
-                  <span class="text-sm font-bold text-slate-900 dark:text-white leading-tight flex items-center gap-2">
-                    <ShelvingUnit class="w-3.5 h-3.5 text-slate-400" />
-                    {{ bin.code }}
-                  </span>
-                  <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5" v-if="bin.zone">
-                    Zone: {{ bin.zone }}
-                  </span>
-                </li>
-              </ul>
-            </div>
-          </div>
         </div>
+
+        <BaseAutocomplete
+          v-else-if="canReadBins"
+          v-model="binSearchInput"
+          :search="searchBins"
+          :get-item-label="getBinLabel"
+          :fetch-on-focus="true"
+          :min-chars="0"
+          :debounce-ms="300"
+          placeholder="Search by bin code or zone..."
+          input-class="rounded-xl py-3"
+          :clearable="true"
+          @select="selectBin"
+          @clear="clearBinSelection"
+          @search-error="handleBinSearchError"
+        >
+          <template #option="{ item }">
+            <span class="flex items-center gap-2 text-sm font-bold leading-tight text-slate-900 dark:text-white">
+              <ShelvingUnit class="h-3.5 w-3.5 text-slate-400" />
+              {{ item.code }}
+            </span>
+            <span v-if="item.zone" class="mt-0.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
+              Zone: {{ item.zone }}
+            </span>
+          </template>
+        </BaseAutocomplete>
+
+        <p
+          v-else
+          class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/10 dark:text-amber-300"
+        >
+          You need read access to bins to choose a bin location.
+        </p>
       </div>
 
       <!-- 3. Adjustment Type -->
@@ -300,14 +271,17 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowRightLeft, PlusCircle, MinusCircle, Search, Loader2, X, ShelvingUnit } from 'lucide-vue-next'
+import { ArrowRightLeft, PlusCircle, MinusCircle, X, ShelvingUnit } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
+import BaseAutocomplete from '@/components/ui/BaseAutocomplete.vue'
 import AsyncButton from '@/components/layout/AsyncButton.vue'
 import { useToast } from '@/composables/useToast'
 import { inventoryService } from '../services/inventory.service'
 import { itemService } from '../../items/services/item.service'
 import { binService } from '../../bins/services/bin.service'
 import { OrderType } from '../types/inventory.types'
+import type { Item } from '../../items/types/item.types'
+import type { Bin } from '../../bins/types/bin.types'
 import { useAuthStore } from '@/features/auth/services/auth.store'
 
 const props = defineProps<{
@@ -330,24 +304,25 @@ const authStore = useAuthStore()
 const canUpdateInventory = computed(() =>
   authStore.canUpdateModule('inventory')
 )
+const canReadBins = computed(() =>
+  authStore.canReadModule('bins')
+)
+const canReadItems = computed(() =>
+  authStore.canReadModule('items')
+)
 
 const { showToast } = useToast()
 
+type SelectableItem = Pick<Item, 'id' | 'title' | 'sku'>
+type SelectableBin = Pick<Bin, 'id' | 'code' | 'zone'>
+
 // Item Search State
-const searchQuery = ref('')
-const searchResults = ref<any[]>([])
-const isSearching = ref(false)
-const showDropdown = ref(false)
-const selectedItem = ref<any | null>(null)
-let debounceTimeout: ReturnType<typeof setTimeout> | null = null
+const itemSearchInput = ref('')
+const selectedItem = ref<SelectableItem | null>(null)
 
 // Bin Search State
-const binSearchQuery = ref('')
-const binSearchResults = ref<any[]>([])
-const isBinSearching = ref(false)
-const showBinDropdown = ref(false)
-const selectedBin = ref<any | null>(null)
-let binDebounceTimeout: ReturnType<typeof setTimeout> | null = null
+const binSearchInput = ref('')
+const selectedBin = ref<SelectableBin | null>(null)
 
 const form = ref({
   itemId: '',
@@ -358,67 +333,43 @@ const form = ref({
   referenceId: ''
 })
 
-// Item Search Watcher
-watch(searchQuery, (newVal) => {
-  const query = newVal.trim()
-  if (debounceTimeout) clearTimeout(debounceTimeout)
+const searchItems = async (query: string) => {
+  if (!canUpdateInventory.value || !canReadItems.value) return []
 
-  if (!canUpdateInventory.value || query.length < 3) {
-    searchResults.value = []
-    isSearching.value = false
-    return
-  }
+  const response = await itemService.getAll(props.workspaceId, query, 1, 10)
+  return response.items || []
+}
 
-  debounceTimeout = setTimeout(async () => {
-    if (!canUpdateInventory.value) return
+const searchBins = async (query: string) => {
+  if (!canUpdateInventory.value || !canReadBins.value) return []
 
-    isSearching.value = true
-    try {
-      const response = await itemService.getAll(props.workspaceId, query, 1, 10)
-      searchResults.value = response.items || []
-    } catch (error) {
-      console.error('Failed to fetch items:', error)
-      showToast('Error searching for items', 'error')
-    } finally {
-      isSearching.value = false
-    }
-  }, 300)
-})
+  const response = await binService.getBins(
+    props.workspaceId,
+    query || undefined,
+    1,
+    10,
+  )
+  return response.items || []
+}
 
-// Bin Search Watcher
-watch(binSearchQuery, (newVal) => {
-  const query = newVal.trim()
-  if (binDebounceTimeout) clearTimeout(binDebounceTimeout)
+const getItemLabel = (item: SelectableItem) => item.title
+const getBinLabel = (bin: SelectableBin) =>
+  bin.zone ? `${bin.code} (${bin.zone})` : bin.code
 
-  if (!canUpdateInventory.value) {
-    binSearchResults.value = []
-    isBinSearching.value = false
-    return
-  }
+const handleItemSearchError = () => {
+  showToast('Error searching for items', 'error')
+}
 
-  binDebounceTimeout = setTimeout(async () => {
-    if (!canUpdateInventory.value) return
+const handleBinSearchError = () => {
+  showToast('Error searching for bins', 'error')
+}
 
-    isBinSearching.value = true
-    try {
-      const response = await binService.getBins(props.workspaceId, query || undefined, 1, 10)
-      binSearchResults.value = response.items || []
-    } catch (error) {
-      console.error('Failed to fetch bins:', error)
-      showToast('Error searching for bins', 'error')
-    } finally {
-      isBinSearching.value = false
-    }
-  }, 300)
-})
-
-const selectItem = (item: any) => {
+const selectItem = (item: SelectableItem) => {
   if (!canUpdateInventory.value) return
 
   selectedItem.value = item
   form.value.itemId = item.id
-  searchQuery.value = ''
-  showDropdown.value = false
+  itemSearchInput.value = item.title
 }
 
 const clearSelection = () => {
@@ -426,17 +377,15 @@ const clearSelection = () => {
 
   selectedItem.value = null
   form.value.itemId = ''
-  searchQuery.value = ''
-  setTimeout(() => showDropdown.value = true, 10)
+  itemSearchInput.value = ''
 }
 
-const selectBin = (bin: any) => {
+const selectBin = (bin: SelectableBin) => {
   if (!canUpdateInventory.value) return
 
   selectedBin.value = bin
   form.value.binId = bin.id
-  binSearchQuery.value = ''
-  showBinDropdown.value = false
+  binSearchInput.value = getBinLabel(bin)
 }
 
 const clearBinSelection = () => {
@@ -444,28 +393,7 @@ const clearBinSelection = () => {
 
   selectedBin.value = null
   form.value.binId = ''
-  binSearchQuery.value = ''
-  setTimeout(() => showBinDropdown.value = true, 10)
-}
-
-const handleBlur = (event: FocusEvent) => {
-  const relatedTarget = event.relatedTarget as HTMLElement
-  if (relatedTarget && relatedTarget.closest('.dropdown-container')) {
-    return
-  }
-  setTimeout(() => {
-    showDropdown.value = false
-  }, 250)
-}
-
-const handleBinBlur = (event: FocusEvent) => {
-  const relatedTarget = event.relatedTarget as HTMLElement
-  if (relatedTarget && relatedTarget.closest('.bin-dropdown-container')) {
-    return
-  }
-  setTimeout(() => {
-    showBinDropdown.value = false
-  }, 250)
+  binSearchInput.value = ''
 }
 
 watch(() => props.isOpen, (newVal) => {
@@ -480,21 +408,51 @@ watch(() => props.isOpen, (newVal) => {
     }
 
     // Reset Item state
-    searchQuery.value = ''
-    searchResults.value = []
+    itemSearchInput.value = ''
     selectedItem.value = null
-    showDropdown.value = false
 
     // Reset Bin state
-    binSearchQuery.value = ''
-    binSearchResults.value = []
-    selectedBin.value = props.preselectedBinId ? { id: props.preselectedBinId, code: props.preselectedBinCode } : null
-    showBinDropdown.value = false
+    binSearchInput.value = ''
+    selectedBin.value = props.preselectedBinId
+      ? {
+          id: props.preselectedBinId,
+          code: props.preselectedBinCode ?? '',
+          zone: null,
+        }
+      : null
   }
 })
 
 const handleClose = () => {
   emit('close')
+}
+
+const getAdjustmentErrorMessage = (error: unknown): string => {
+  let detail: unknown
+
+  if (error && typeof error === 'object') {
+    if ('response' in error) {
+      const response = error.response
+      if (response && typeof response === 'object' && 'data' in response) {
+        const data = response.data
+        if (data && typeof data === 'object' && 'detail' in data) {
+          detail = data.detail
+        }
+      }
+    }
+
+    if (!detail && 'message' in error) {
+      detail = error.message
+    }
+  }
+
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item?.msg ?? String(item)).join(', ')
+  }
+
+  return typeof detail === 'string'
+    ? detail
+    : 'An unexpected error occurred'
 }
 
 const submitAdjustment = async () => {
@@ -531,17 +489,8 @@ const submitAdjustment = async () => {
     })
 
     emit('created')
-  } catch (error: any) {
-    const errorMessage =
-      error.response?.data?.detail ||
-      error.message ||
-      "An unexpected error occurred"
-
-    const displayMessage = Array.isArray(errorMessage)
-      ? errorMessage[0].msg
-      : errorMessage
-
-    showToast(displayMessage, "error")
+  } catch (error: unknown) {
+    showToast(getAdjustmentErrorMessage(error), "error")
     throw error
   }
 }

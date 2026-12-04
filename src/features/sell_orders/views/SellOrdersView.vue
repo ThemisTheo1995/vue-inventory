@@ -271,7 +271,7 @@ import { useSearch } from "@/composables/useSearch"
 
 import BaseTable from "@/components/ui/table/BaseTable.vue"
 import AsyncButton from "@/components/layout/AsyncButton.vue"
-import SellOrderCreateModal from "./SellOrderCreateModal.vue"
+import SellOrderCreateModal from "../components/SellOrderCreateModal.vue"
 import StatusTransitionModal from "../components/StatusTransitionModal.vue"
 
 import { sellOrderService } from "../services/sell_order.service"

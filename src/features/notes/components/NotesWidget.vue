@@ -1,4 +1,4 @@
-<!-- src/views/NotesView.vue -->
+<!-- src/features/notes/components/NotesWidget.vue -->
 <template>
   <div class="print:hidden">
     <!-- Dynamic Backdrop when Maximized -->
@@ -144,7 +144,7 @@ import {
   Minimize2,
   AlertCircle
 } from 'lucide-vue-next'
-import { noteService } from '../services/note.services'
+import { noteService } from '../services/note.service'
 
 const route = useRoute()
 const workspaceId = computed(() => route.params.workspaceId as string)

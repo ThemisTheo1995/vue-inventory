@@ -181,7 +181,7 @@ import { supplierService } from '../services/supplier.service'
 // Components
 import BaseCard from '@/components/ui/BaseCard.vue'
 import AsyncButton from '@/components/layout/AsyncButton.vue'
-import SupplierEditModal from './SupplierEditModal.vue'
+import SupplierEditModal from '../components/SupplierEditModal.vue'
 import { formatDate } from '@/utils/dateFormatter'
 import { useAuthStore } from '@/features/auth/services/auth.store'
 

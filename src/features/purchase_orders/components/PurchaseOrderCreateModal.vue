@@ -1,10 +1,10 @@
 
-<!-- src/features/sell_orders/views/SellOrderCreateModal.vue -->
+<!-- src/features/purchase_orders/components/PurchaseOrderCreateModal.vue -->
 <template>
   <BaseModal
-    :is-open="isOpen && canUpdateSellOrders"
-    title="Create Sell Order"
-    description="Draft a new sales order for your workspace."
+    :is-open="isOpen && canUpdatePurchaseOrders"
+    title="Create Purchase Order"
+    description="Draft a new procurement order for your workspace."
     max-width="4xl"
     @close="handleClose"
   >
@@ -19,44 +19,49 @@
       <!-- Top Metadata Row -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5 bg-slate-50/50 dark:bg-slate-900/30 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm">
 
-        <!-- Customer Autocomplete -->
+        <!-- Supplier Autocomplete -->
         <div class="space-y-2 relative md:col-span-2">
           <label class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-1">
-            Customer <span class="text-red-500">*</span>
+            Supplier <span class="text-red-500">*</span>
           </label>
           <BaseAutocomplete
-            v-model="customerSearchInput"
-            :search="searchCustomers"
-            :get-item-label="getCustomerLabel"
-            placeholder="Search customer..."
-            input-class="rounded-xl py-3"
-            :max-height="240"
-            :disabled="!canReadCustomers"
-            @select="selectCustomer"
-            @clear="clearCustomerSelection"
+            v-model="supplierSearchInput"
+            :search="searchSuppliers"
+            :get-item-label="getSupplierLabel"
+            placeholder="Search suppliers..."
+            :min-chars="0"
+            :fetch-on-focus="true"
+            :disabled="!canReadSuppliers"
+            input-class="rounded-xl py-3 pl-4"
+            @update:model-value="onSupplierSearchChange"
+            @select="selectSupplier"
+            @clear="clearSupplierSelection"
             @search-error="handleAutocompleteError"
           >
             <template #option="{ item }">
               <div class="flex min-w-0 flex-col gap-0.5">
-                <span class="block min-w-0 truncate text-sm font-bold leading-5 text-slate-900 dark:text-white">{{ getCustomerLabel(item) }}</span>
+                <span class="block min-w-0 truncate text-sm font-bold leading-5 text-slate-900 dark:text-white">{{ item.name }}</span>
                 <span class="block min-w-0 truncate text-xs font-mono leading-4 text-slate-500 dark:text-slate-400">{{ item.email || 'No email provided' }}</span>
               </div>
             </template>
           </BaseAutocomplete>
+          <p v-if="!canReadSuppliers" class="text-xs text-slate-400">
+            Supplier access is not available.
+          </p>
         </div>
 
-        <!-- SO Number -->
+        <!-- PO Number -->
         <div class="space-y-2 relative">
           <label class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-1">
-            SO Number <span class="text-red-500">*</span>
+            PO Number <span class="text-red-500">*</span>
           </label>
           <input
-            v-model="form.so_number"
+            v-model="form.po_number"
             required
             type="text"
             maxlength="100"
-            placeholder="e.g. SO-2026-001"
-            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-mono font-bold uppercase text-slate-900 dark:text-white shadow-sm outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-slate-400"
+            placeholder="e.g. PO-2026-001"
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-mono font-bold uppercase text-slate-900 dark:text-white shadow-sm outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition duration-200 ease-out placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-slate-400"
           />
         </div>
       </div>
@@ -80,7 +85,7 @@
           <div class="w-12 h-12 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-700">
             <PackageOpen class="w-6 h-6 text-slate-400" />
           </div>
-          <p class="text-sm font-medium mt-2">No line items added.<br/><span class="text-xs font-normal text-slate-400">Click 'Add Row' to start populating your sales order.</span></p>
+          <p class="text-sm font-medium mt-2">No line items added.<br/><span class="text-xs font-normal text-slate-400">Click 'Add Row' to start populating your purchase order.</span></p>
         </div>
 
         <!-- Data Grid -->
@@ -90,7 +95,7 @@
             <div class="col-span-4">Product</div>
             <div class="col-span-2">SKU</div>
             <div class="col-span-1 text-center">Qty</div>
-            <div class="col-span-2 text-right">Unit Price</div>
+            <div class="col-span-2 text-right">Unit Cost</div>
             <div class="col-span-2 text-right">Total</div>
             <div class="col-span-1"></div>
           </div>
@@ -100,15 +105,14 @@
             v-for="(line, index) in lines"
             :key="index"
             :class="[
-              'relative z-10 p-4 md:p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all group'
+              'relative p-4 md:p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all js-item-search-container group',
+              'z-10'
             ]"
           >
             <div class="flex flex-col md:grid md:grid-cols-12 gap-4 md:gap-4 md:items-center">
 
               <!-- Product Search -->
               <div class="md:col-span-4 relative w-full">
-
-                <!-- Mobile Label & Delete Button -->
                 <div class="md:hidden flex justify-between items-center mb-2">
                   <span class="block text-[10px] font-black uppercase tracking-widest text-slate-400">Product</span>
                   <button
@@ -120,18 +124,17 @@
                     <Trash2 class="w-4 h-4" />
                   </button>
                 </div>
-
                 <BaseAutocomplete
                   v-model="line.searchInput"
                   :search="searchItems"
                   :get-item-label="getItemLabel"
                   placeholder="Search product..."
-                  input-class="rounded-lg bg-slate-50/50 dark:bg-slate-950 px-3.5 py-2.5"
-                  :max-height="240"
+                  :max-height="260"
                   :disabled="!canReadItems"
-                  @update:model-value="() => onItemSearchChange(index)"
+                  input-class="rounded-lg bg-slate-50/50 dark:bg-slate-950 px-3.5 py-2.5"
+                  @update:model-value="onItemSearchChange(index)"
                   @select="(item) => selectItem(index, item)"
-                  @clear="() => clearItemSearch(index)"
+                  @clear="clearItemSearch(index)"
                   @search-error="handleAutocompleteError"
                 >
                   <template #option="{ item }">
@@ -161,21 +164,19 @@
                     type="number"
                     min="1"
                     required
-                    :disabled="!canUpdateSellOrders"
                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 px-2 py-2.5 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 transition-colors"
                   />
                 </div>
 
                 <!-- Unit Cost -->
                 <div class="col-span-1 md:col-span-2">
-                  <span class="md:hidden block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 text-right">Price</span>
+                  <span class="md:hidden block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 text-right">Cost</span>
                   <div class="relative w-full">
                     <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">{{ CURRENCY_SYMBOL }}</span>
                     <input
                       v-model="line.display_unit_cost"
                       @input="(e) => handlePriceInput(e, index)"
                       type="text"
-                      :disabled="!canUpdateSellOrders"
                       class="js-price-input w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 pl-6 pr-3 py-2.5 text-sm font-mono font-bold text-right focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 transition-colors"
                     />
                   </div>
@@ -207,7 +208,7 @@
         </div>
       </div>
 
-      <!-- Footer calculated sums -->
+      <!-- Footer calculated sums (z-10 explicitly forces it under the line items) -->
       <div class="relative z-10 bg-slate-900 dark:bg-slate-100 p-5 sm:p-6 rounded-2xl shadow-xl flex justify-between items-center mt-8">
         <span class="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
           Grand Total
@@ -230,7 +231,7 @@
 
         <AsyncButton
           :action="submitForm"
-          :disabled="!canUpdateSellOrders || lines.length === 0 || !form.customer_id || !canReadItems || !canReadCustomers"
+          :disabled="!canUpdatePurchaseOrders || lines.length === 0 || !form.supplier_id || !canReadItems || !canReadSuppliers"
           class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-brand-500/30 dark:shadow-none active:scale-95 cursor-pointer border-0"
         >
           Create Draft
@@ -244,33 +245,33 @@
 import { ref, computed, watch } from "vue"
 import { Plus, Trash2, PackageOpen } from "lucide-vue-next"
 import BaseModal from "@/components/ui/BaseModal.vue"
-import AsyncButton from "@/components/layout/AsyncButton.vue"
 import BaseAutocomplete from "@/components/ui/BaseAutocomplete.vue"
+import AsyncButton from "@/components/layout/AsyncButton.vue"
 import { useToast } from "@/composables/useToast"
 import { useAuthStore } from "@/features/auth/services/auth.store"
-import { sellOrderService } from "../services/sell_order.service"
+import { purchaseOrderService } from "../services/purchase_order.service"
 import { itemService } from "../../items/services/item.service"
-import { customerService } from "../../customers/services/customer.service"
+import { supplierService } from "../../suppliers/services/supplier.service"
 import { priceFormatter } from "@/utils/priceFormatter"
-import type { SellOrder } from "../types/sell_order.types"
+import type { PurchaseOrder } from "../types/purchase_order.types"
 import type { Item } from "../../items/types/item.types"
-import type { Customer } from "../../customers/types/customer.types"
+import type { Supplier } from "../../suppliers/types/supplier.types"
 
 const props = defineProps<{ isOpen: boolean; workspaceId: string }>()
-const emit = defineEmits<{ (e: "close"): void; (e: "created", so: SellOrder): void }>()
+const emit = defineEmits<{ (e: "close"): void; (e: "created", po: PurchaseOrder): void }>()
 
 const authStore = useAuthStore()
 
-const canUpdateSellOrders = computed(() =>
-  authStore.canUpdateModule("sell_orders")
+const canUpdatePurchaseOrders = computed(() =>
+  authStore.canUpdateModule("purchase_orders")
 )
 
 const canReadItems = computed(() =>
   authStore.canReadModule("items")
 )
 
-const canReadCustomers = computed(() =>
-  authStore.canReadModule("customers")
+const canReadSuppliers = computed(() =>
+  authStore.canReadModule("suppliers")
 )
 
 const { showToast } = useToast()
@@ -285,104 +286,77 @@ interface LineItemForm {
   display_unit_cost: string
 }
 
-const form = ref({ customer_id: "", so_number: "" })
+const form = ref({ supplier_id: "", po_number: "" })
+const supplierSearchInput = ref("")
+const selectedSupplier = ref<Supplier | null>(null)
 const lines = ref<LineItemForm[]>([])
-const customerSearchInput = ref("")
-const selectedCustomer = ref<Customer | null>(null)
 
-const getCustomerLabel = (customer: Customer) =>
-  `${customer.first_name} ${customer.last_name || ""}`.trim()
+const searchSuppliers = async (query: string): Promise<Supplier[]> => {
+  if (!canUpdatePurchaseOrders.value || !canReadSuppliers.value) return []
+  return (await supplierService.getAll(props.workspaceId, query.trim())).items
+}
+
+const getSupplierLabel = (supplier: Supplier) => supplier.name
+
+const searchItems = async (query: string): Promise<Item[]> => {
+  if (!canUpdatePurchaseOrders.value || !canReadItems.value) return []
+  return (await itemService.getAll(props.workspaceId, query.trim(), 1, 15)).items
+}
 
 const getItemLabel = (item: Item) => item.title
 
-const searchCustomers = async (query: string): Promise<Customer[]> => {
-  if (!canUpdateSellOrders.value || !canReadCustomers.value) return []
-
-  const data = await customerService.getAll(props.workspaceId, query.trim())
-  return data.items
-}
-
-const searchItems = async (query: string): Promise<Item[]> => {
-  if (!canUpdateSellOrders.value || !canReadItems.value) return []
-
-  const data = await itemService.getAll(props.workspaceId, query.trim(), 1, 15)
-  return data.items
-}
-
 const handleAutocompleteError = (error: unknown) => {
   const err = error as any
-  const detail = err?.response?.data?.detail || err?.message || "An unexpected error occurred"
-  showToast(Array.isArray(detail) ? detail[0]?.msg || "An unexpected error occurred" : detail, "error")
+  const message = err.response?.data?.detail || err.message || "An unexpected error occurred"
+  showToast(Array.isArray(message) ? message[0]?.msg || "An unexpected error occurred" : message, "error")
 }
 
-const selectCustomer = (customer: Customer) => {
-  if (!canUpdateSellOrders.value || !canReadCustomers.value) return
+watch(supplierSearchInput, (query) => {
+  if (!canUpdatePurchaseOrders.value) return
 
-  selectedCustomer.value = customer
-  form.value.customer_id = customer.id
-}
-
-const clearCustomerSelection = () => {
-  if (!canUpdateSellOrders.value || !canReadCustomers.value) return
-
-  selectedCustomer.value = null
-  form.value.customer_id = ""
-}
-
-watch(customerSearchInput, (query) => {
-  if (!canUpdateSellOrders.value) return
-
-  if (selectedCustomer.value && query.trim() !== getCustomerLabel(selectedCustomer.value)) {
-    selectedCustomer.value = null
-    form.value.customer_id = ""
+  if (selectedSupplier.value && query.trim() !== getSupplierLabel(selectedSupplier.value)) {
+    selectedSupplier.value = null
+    form.value.supplier_id = ""
   }
 })
 
-const onItemSearchChange = (index: number) => {
-  if (!canUpdateSellOrders.value || !canReadItems.value) return
+const onSupplierSearchChange = () => {
+  if (!canUpdatePurchaseOrders.value || !canReadSuppliers.value) return
 
-  const line = lines.value[index]
-  if (!line) return
-
-  line.item_id = null
-  line.sku = ""
+  if (selectedSupplier.value && supplierSearchInput.value.trim() !== getSupplierLabel(selectedSupplier.value)) {
+    selectedSupplier.value = null
+    form.value.supplier_id = ""
+  }
 }
 
-const clearItemSearch = (index: number) => {
-  if (!canUpdateSellOrders.value || !canReadItems.value) return
+const selectSupplier = (supplier: Supplier) => {
+  if (!canUpdatePurchaseOrders.value || !canReadSuppliers.value) return
 
-  const line = lines.value[index]
-  if (!line) return
-
-  line.item_id = null
-  line.sku = ""
-  line.display_unit_cost = "0.00"
+  selectedSupplier.value = supplier
+  form.value.supplier_id = supplier.id
+  supplierSearchInput.value = supplier.name
 }
 
-const selectItem = (index: number, item: Item) => {
-  if (!canUpdateSellOrders.value || !canReadItems.value) return
+const clearSupplierSelection = () => {
+  if (!canUpdatePurchaseOrders.value || !canReadSuppliers.value) return
 
-  const line = lines.value[index]
-  if (!line) return
-
-  line.item_id = item.id
-  line.sku = item.sku
-  line.searchInput = item.title
-  line.display_unit_cost = item.base_price != null ? (item.base_price / 100).toFixed(2) : "0.00"
+  selectedSupplier.value = null
+  supplierSearchInput.value = ""
+  form.value.supplier_id = ""
 }
 
 watch(() => props.isOpen, (open) => {
-  if (!open || !canUpdateSellOrders.value) return
-
-  form.value = { customer_id: "", so_number: "" }
-  customerSearchInput.value = ""
-  selectedCustomer.value = null
-  lines.value = []
-  addLineItem()
+  if (open && canUpdatePurchaseOrders.value) {
+    form.value = { supplier_id: "", po_number: "" }
+    selectedSupplier.value = null
+    supplierSearchInput.value = ""
+    lines.value = []
+    addLineItem()
+  }
 })
 
 const addLineItem = () => {
-  if (!canUpdateSellOrders.value) return
+  if (!canUpdatePurchaseOrders.value) return
 
   lines.value.push({
     item_id: null,
@@ -394,17 +368,49 @@ const addLineItem = () => {
 }
 
 const removeLineItem = (index: number) => {
-  if (!canUpdateSellOrders.value) return
+  if (!canUpdatePurchaseOrders.value) return
   lines.value.splice(index, 1)
 }
 
-const handlePriceInput = (event: Event, index: number) => {
-  if (!canUpdateSellOrders.value) return
+const onItemSearchChange = (index: number) => {
+  if (!canUpdatePurchaseOrders.value || !canReadItems.value) return
 
   const line = lines.value[index]
-  if (line) {
-    line.display_unit_cost = priceFormatter.formatElement(event.target as HTMLInputElement, "js-price-input")
-  }
+  if (!line) return
+
+  line.item_id = null
+  line.sku = ""
+}
+
+const clearItemSearch = (index: number) => {
+  if (!canUpdatePurchaseOrders.value || !canReadItems.value) return
+
+  const line = lines.value[index]
+  if (!line) return
+
+  line.item_id = null
+  line.sku = ""
+}
+
+const selectItem = (index: number, item: Item) => {
+  if (!canUpdatePurchaseOrders.value || !canReadItems.value) return
+
+  const line = lines.value[index]
+  if (!line) return
+
+  line.item_id = item.id
+  line.sku = item.sku
+  line.searchInput = item.title
+  line.display_unit_cost = item.base_price != null ? (item.base_price / 100).toFixed(2) : "0.00"
+}
+
+const handlePriceInput = (event: Event, index: number) => {
+  if (!canUpdatePurchaseOrders.value) return
+
+  const line = lines.value[index]
+  if (!line) return
+
+  line.display_unit_cost = priceFormatter.formatElement(event.target as HTMLInputElement, "js-price-input")
 }
 
 const getLineSubtotal = (line: LineItemForm) =>
@@ -423,11 +429,11 @@ const formatPrice = (cents: number) =>
 const handleClose = () => emit("close")
 
 const submitForm = async () => {
-  if (!canUpdateSellOrders.value) return
+  if (!canUpdatePurchaseOrders.value) return
 
-  if (!canReadCustomers.value) {
-    showToast("You do not have permission to access customers", "error")
-    throw new Error("Customer read permission required")
+  if (!canReadSuppliers.value) {
+    showToast("You do not have permission to access suppliers", "error")
+    throw new Error("Supplier read permission required")
   }
 
   if (!canReadItems.value) {
@@ -435,9 +441,9 @@ const submitForm = async () => {
     throw new Error("Item read permission required")
   }
 
-  if (!form.value.customer_id) {
-    showToast("Please choose a Customer", "error")
-    throw new Error("Please choose a Customer")
+  if (!form.value.supplier_id) {
+    showToast("Please choose a Supplier", "error")
+    throw new Error("Please choose a Supplier")
   }
 
   if (lines.value.some(line => !line.item_id || line.quantity < 1)) {
@@ -447,23 +453,23 @@ const submitForm = async () => {
 
   try {
     const payload = {
-      customer_id: form.value.customer_id,
-      so_number: form.value.so_number.trim().toUpperCase(),
+      supplier_id: form.value.supplier_id,
+      po_number: form.value.po_number.trim().toUpperCase(),
       status: "DRAFT" as const,
-      sell_order_lines: lines.value.map(line => ({
+      purchase_order_lines: lines.value.map(line => ({
         item_id: line.item_id as string,
         quantity: line.quantity,
         unit_cost: priceFormatter.toCents(line.display_unit_cost) || 0
       }))
     }
 
-    const newSO = await sellOrderService.create(props.workspaceId, payload)
-    showToast("Sell order draft created successfully", "success")
-    emit("created", newSO)
+    const newPO = await purchaseOrderService.create(props.workspaceId, payload)
+    showToast("Purchase order draft created successfully", "success")
+    emit("created", newPO)
     handleClose()
   } catch (error: any) {
-    const detail = error.response?.data?.detail || error.message || "An unexpected error occurred"
-    showToast(Array.isArray(detail) ? detail[0]?.msg || "An unexpected error occurred" : detail, "error")
+    const message = error.response?.data?.detail || error.message || "An unexpected error occurred"
+    showToast(Array.isArray(message) ? message[0]?.msg || "An unexpected error occurred" : message, "error")
     throw error
   }
 }

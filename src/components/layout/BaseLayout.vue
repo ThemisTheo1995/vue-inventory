@@ -44,7 +44,7 @@
     </div>
 
     <!-- Global Floating Quick Notes Widget -->
-    <NotesView v-if="hasWorkspace" />
+    <NotesWidget v-if="hasWorkspace" />
   </div>
 </template>
 
@@ -53,7 +53,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from './Sidebar.vue'
 import SidebarMobile from './SidebarMobile.vue'
-import NotesView from '@/features/notes/views/NotesView.vue'
+import NotesWidget from '@/features/notes/components/NotesWidget.vue'
 import GlobalSearch from '@/features/search/components/GlobalSearch.vue'
 import { Menu } from 'lucide-vue-next'
 
