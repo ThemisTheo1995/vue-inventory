@@ -198,10 +198,12 @@ import { Pencil, Check } from 'lucide-vue-next'
 import { workspaceContactService } from '../services/contact.service' 
 import AsyncButton from '@/components/layout/AsyncButton.vue'
 import type { WorkspaceContact } from '../types'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 
-const isReadOnly = computed(() => {
-  return localStorage.getItem('role') === 'read_only' 
-})
+const authStore = useAuthStore()
+const canReadSettings = computed(() => authStore.canReadModule('settings'))
+const canUpdateSettings = computed(() => authStore.canUpdateModule('settings'))
+const isReadOnly = computed(() => !canUpdateSettings.value)
 
 const route = useRoute()
 const isLoading = ref(true)
@@ -236,6 +238,11 @@ const editStates = ref({
 })
 
 onMounted(async () => {
+  if (!canReadSettings.value) {
+    isLoading.value = false
+    return
+  }
+
   try {
     const data = await workspaceContactService.getWorkspaceContact(routeId as string)
     form.value = { ...form.value, ...data }
@@ -247,7 +254,7 @@ onMounted(async () => {
 })
 
 const toggleEdit = async (field: keyof typeof editStates.value) => {
-  if (isReadOnly.value) return
+  if (!canUpdateSettings.value) return
 
   if (editStates.value[field]) {
     try {

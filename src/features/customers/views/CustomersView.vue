@@ -204,6 +204,10 @@ const authStore = useAuthStore()
 
 const workspaceId = route.params.workspaceId as string
 
+const canReadCustomers = computed(() =>
+  authStore.canReadModule("customers")
+)
+
 const canUpdateCustomers = computed(() =>
   authStore.canUpdateModule("customers")
 )
@@ -234,6 +238,12 @@ const emailColumnClass = computed(() =>
 )
 
 const fetchCustomers = async (searchVal = searchQuery.value) => {
+  if (!canReadCustomers.value) {
+    customers.value = []
+    totalItems.value = 0
+    return
+  }
+
   try {
     const data = await customerService.getAll(
       workspaceId,
@@ -259,6 +269,7 @@ const fetchCustomers = async (searchVal = searchQuery.value) => {
 }
 
 const onSearchTriggered = async (term: string) => {
+  if (!canReadCustomers.value) return
   currentPage.value = 1
   await fetchCustomers(term)
 }
@@ -267,6 +278,7 @@ const { searchQuery, isSearching } = useSearch(onSearchTriggered)
 const isTableLoading = computed(() => isLoading.value || isSearching.value)
 
 const nextPage = async () => {
+  if (!canReadCustomers.value) return
   if (currentPage.value >= totalPages.value) return
 
   currentPage.value++
@@ -280,6 +292,7 @@ const nextPage = async () => {
 }
 
 const prevPage = async () => {
+  if (!canReadCustomers.value) return
   if (currentPage.value <= 1) return
 
   currentPage.value--
@@ -293,6 +306,7 @@ const prevPage = async () => {
 }
 
 const navigateToCustomer = (id: string) => {
+  if (!canReadCustomers.value) return
   router.push({ name: "customer-details", params: { id } })
 }
 
@@ -327,12 +341,18 @@ const deleteCustomer = async (customer: Customer) => {
 }
 
 const onCustomerCreated = (customer: Customer) => {
+  if (!canUpdateCustomers.value || !canReadCustomers.value) return
   customers.value.unshift(customer)
   totalItems.value++
   navigateToCustomer(customer.id)
 }
 
 onMounted(async () => {
+  if (!canReadCustomers.value) {
+    isLoading.value = false
+    return
+  }
+
   isLoading.value = true
 
   try {

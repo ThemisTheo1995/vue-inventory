@@ -234,6 +234,10 @@ const authStore = useAuthStore()
 
 const workspaceId = route.params.workspaceId as string
 
+const canReadBins = computed(() =>
+  authStore.canReadModule("bins")
+)
+
 const canUpdateBins = computed(() =>
   authStore.canUpdateModule("bins")
 )
@@ -269,6 +273,12 @@ const dateColumnClass = computed(() =>
 )
 
 const fetchBins = async (searchVal = searchQuery.value) => {
+  if (!canReadBins.value) {
+    bins.value = []
+    totalItems.value = 0
+    return
+  }
+
   try {
     const data = await binService.getBins(
       workspaceId,
@@ -294,6 +304,7 @@ const fetchBins = async (searchVal = searchQuery.value) => {
 }
 
 const onSearchTriggered = async (term: string) => {
+  if (!canReadBins.value) return
   currentPage.value = 1
   await fetchBins(term)
 }
@@ -302,6 +313,7 @@ const { searchQuery, isSearching } = useSearch(onSearchTriggered)
 const isTableLoading = computed(() => isLoading.value || isSearching.value)
 
 const changePage = async (nextPage: number) => {
+  if (!canReadBins.value) return
   if (nextPage < 1 || nextPage > totalPages.value || nextPage === currentPage.value) {
     return
   }
@@ -320,6 +332,7 @@ const nextPage = () => changePage(currentPage.value + 1)
 const prevPage = () => changePage(currentPage.value - 1)
 
 const navigateToBin = (id: string) => {
+  if (!canReadBins.value) return
   router.push({ name: "bin-details", params: { id } })
 }
 
@@ -364,6 +377,11 @@ const onBinCreated = (bin: Bin) => {
 }
 
 onMounted(async () => {
+  if (!canReadBins.value) {
+    isLoading.value = false
+    return
+  }
+
   isLoading.value = true
 
   try {

@@ -227,7 +227,7 @@
     </div>
 
     <InviteModal
-      :is-open="isInviteModalOpen"
+      :is-open="isInviteModalOpen && canManageMembers"
       :is-read-only="isReadOnly"
       :submit="submitInvite"
       @close="isInviteModalOpen = false"
@@ -241,6 +241,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { permissionService } from '../services/permissions.service'
 import { useConfirm } from '@/composables/useConfirm'
+import { useAuthStore } from '@/features/auth/services/auth.store'
 import { Users, UserPlus, ShieldCheck, MailCheck, ChevronDown } from 'lucide-vue-next'
 
 import TeamTable from '../components/MembersTable.vue'
@@ -250,17 +251,15 @@ import type { InvitePayload, Role, TeamMember } from '../types'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const workspaceId = route.params.workspaceId as string
 const { confirm } = useConfirm()
 
-const currentRole = ref(
-  (localStorage.getItem('role') || 'read_only') as Role,
+const canManageMembers = computed(
+  () => authStore.user?.role === 'full_admin' || authStore.user?.role === 'edit_only',
 )
-
-const isReadOnly = computed(
-  () => !['full_admin', 'edit_only'].includes(currentRole.value),
-)
+const isReadOnly = computed(() => !canManageMembers.value)
 
 // Component states
 const isLoading = ref(true)
@@ -295,6 +294,8 @@ const filteredMembers = computed(() => {
 })
 
 const navigateToMember = (workspaceUserId: string): void => {
+  if (!canManageMembers.value) return
+
   router.push({
     name: 'workspace-member-detail',
     params: {
@@ -311,6 +312,12 @@ const clearAllFilters = () => {
 }
 
 const fetchMembers = async () => {
+  if (!canManageMembers.value) {
+    members.value = []
+    isLoading.value = false
+    return
+  }
+
   isLoading.value = true
 
   try {
@@ -353,7 +360,7 @@ const submitInvite = async (payload: InvitePayload): Promise<void> => {
 }
 
 const removeMember = async (id: string) => {
-  if (isReadOnly.value) return
+  if (!canManageMembers.value) return
 
   const confirmed = await confirm({
     title: 'Revoke Member Access',
@@ -376,7 +383,13 @@ const removeMember = async (id: string) => {
   }
 }
 
-onMounted(() => fetchMembers())
+onMounted(() => {
+  if (canManageMembers.value) {
+    fetchMembers()
+  } else {
+    isLoading.value = false
+  }
+})
 </script>
 
 <style scoped>

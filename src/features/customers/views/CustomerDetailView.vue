@@ -35,6 +35,13 @@
       </div>
 
       <!-- Customer Data View -->
+      <div
+        v-else-if="!canReadCustomers"
+        class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/10 dark:text-amber-300"
+      >
+        You do not have permission to view this customer.
+      </div>
+
       <template v-else-if="customer">
         <!-- Header Profile Card -->
         <BaseCard class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
@@ -172,6 +179,10 @@ const customerId = route.params.id as string
 
 const authStore = useAuthStore()
 
+const canReadCustomers = computed(() =>
+  authStore.canReadModule('customers')
+)
+
 const canUpdateCustomers = computed(() =>
   authStore.canUpdateModule('customers')
 )
@@ -182,6 +193,12 @@ const copiedId = ref<boolean>(false)
 const isEditModalOpen = ref<boolean>(false)
 
 const fetchCustomer = async (): Promise<void> => {
+  if (!canReadCustomers.value) {
+    customer.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     customer.value = await customerService.getOne(workspaceId, customerId)
@@ -204,7 +221,7 @@ const copyIdToClipboard = async (text: string): Promise<void> => {
 }
 
 const onCustomerUpdated = (updatedData: Customer): void => {
-  if (!canUpdateCustomers.value) return
+  if (!canReadCustomers.value || !canUpdateCustomers.value) return
   customer.value = updatedData
 }
 

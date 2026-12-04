@@ -34,6 +34,13 @@
       </div>
 
       <!-- Bin Data View -->
+      <div
+        v-else-if="!canReadBins"
+        class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/10 dark:text-amber-300"
+      >
+        You do not have permission to view this bin.
+      </div>
+
       <template v-else-if="bin">
         <!-- Header Profile Card -->
         <BaseCard class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-0 shadow-xl shadow-slate-200/50 dark:shadow-none ring-1 ring-slate-200 dark:ring-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl p-5 sm:p-6 overflow-hidden">
@@ -207,6 +214,10 @@ const authStore = useAuthStore()
 const workspaceId = route.params.workspaceId as string
 const binId = route.params.id as string
 
+const canReadBins = computed(() =>
+  authStore.canReadModule('bins')
+)
+
 const canUpdateBins = computed(() =>
   authStore.canUpdateModule('bins')
 )
@@ -240,6 +251,12 @@ const loadMoreInventory = async () => {
 }
 
 const fetchBinDetails = async (): Promise<void> => {
+  if (!canReadBins.value) {
+    bin.value = null
+    isLoading.value = false
+    return
+  }
+
   try {
     isLoading.value = true
     const binData = await binService.getBin(workspaceId, binId, ['inventory_items', 'inventory_items.item'])
@@ -263,7 +280,7 @@ const copyIdToClipboard = async (text: string): Promise<void> => {
 }
 
 const onBinUpdated = (updatedBin: Bin): void => {
-  if (!canUpdateBins.value || !bin.value) return
+  if (!canReadBins.value || !canUpdateBins.value || !bin.value) return
   bin.value = {
     ...updatedBin,
     inventory_items: bin.value.inventory_items
